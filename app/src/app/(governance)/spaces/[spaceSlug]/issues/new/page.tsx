@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { notFound, redirect } from 'next/navigation';
 import { requireSession } from '@/server/auth';
 import { getSpaceBySlugForMember } from '@/server/spaces';
@@ -33,141 +34,138 @@ export default async function NewIssuePage({
   const preBootstrap = space.bootstrapCompletedAt === null;
 
   return (
-    <main
-      data-density="standard"
-      className="mx-auto w-full max-w-(--container-prose) px-6 py-10 sm:px-10 sm:py-14"
-    >
-      <header className="mb-12 border-b-2 border-[color:var(--color-ink)] pb-4">
-        <div className="eyebrow">{isGovernance ? 'Governance change · New' : 'Issue · New'}</div>
-        <h1 className="mt-2 text-(length:--text-title) leading-(--text-title--line-height) font-[var(--font-display)] font-bold tracking-(--text-title--letter-spacing) text-[color:var(--color-ink)]">
-          {isGovernance ? 'Open a governance change' : 'Open an issue'}
-        </h1>
-      </header>
-
-      {preBootstrap ? (
-        <div className="mb-6">
-          <Note tone="info">
-            Bootstrap is incomplete. Until the Bootstrap Decision Record is finalized, only the
-            Bootstrap Issue can be opened.
-          </Note>
-        </div>
-      ) : null}
-
-      {isGovernance ? (
-        <div className="mb-6">
-          <Note tone="info">
-            <strong className="font-medium not-italic">Governance change.</strong> When a Decision
-            Record on this Issue is finalized, the proposed governance profile will be applied to
-            this Space.
-          </Note>
-        </div>
-      ) : null}
-
-      {error ? (
-        <div className="mb-6">
-          <Note tone="error">{describeError(error)}</Note>
-        </div>
-      ) : null}
-
-      <form
-        action={isGovernance ? createGovernanceIssueAction : createIssueAction}
-        className="space-y-10"
-      >
-        <input type="hidden" name="spaceId" value={space.id} />
-
-        <Field
-          id="title"
-          name="title"
-          label="Title"
-          type="text"
-          required
-          minLength={1}
-          maxLength={200}
-        />
-
-        <Textarea
-          id="scope"
-          name="scope"
-          label="Scope"
-          required
-          minLength={1}
-          maxLength={500}
-          rows={3}
-          hint="What this Issue is about, and what it isn't."
-        />
-
-        {isGovernance ? <GovernanceProfileFields profile={profile} /> : null}
-
-        {profile.scopeTagVocabulary.length > 0 ? (
-          <fieldset>
-            <legend className="eyebrow mb-2">Scope tags</legend>
-            <p className="mb-4 max-w-prose text-(length:--text-caption) leading-(--text-caption--line-height) font-[var(--font-body)] text-[color:var(--color-muted)] italic">
-              Members tagged with any of these will be auto-included if this Issue becomes a
-              referendum.
-            </p>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-              {profile.scopeTagVocabulary.map((tag) => (
-                <label
-                  key={tag}
-                  className="flex items-center gap-2 text-(length:--text-small) font-[var(--font-body)] text-[color:var(--color-ink)]"
-                >
-                  <input
-                    type="checkbox"
-                    name="scopeTags"
-                    value={tag}
-                    className="h-4 w-4 accent-[color:var(--color-accent)]"
-                  />
-                  {tag}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ) : null}
-
-        {!isGovernance ? (
-          <div>
-            <label className="flex items-start gap-3 text-(length:--text-small) font-[var(--font-body)] text-[color:var(--color-ink)]">
-              <input
-                type="checkbox"
-                name="hasEcologicalScope"
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--color-accent)]"
-              />
-              <span>
-                <span className="font-medium">This issue has ecological scope</span>
-                <span className="mt-0.5 block text-(length:--text-caption) text-[color:var(--color-muted)]">
-                  Marks the issue as touching land use, water, species habitat, or other ecological
-                  concerns — enabling EIL data attachment when the integration is live.
-                </span>
-              </span>
-            </label>
+    <main className="ic-content">
+      <div className="ic-create">
+        <a href={`/spaces/${spaceSlug}/issues`} className="ic-anchor">
+          <ArrowLeft aria-hidden size={16} />
+          All issues
+        </a>
+        <header>
+          <h1>{isGovernance ? 'Open a governance change' : 'Open an issue'}</h1>
+          <p className="ic-intro">
+            {isGovernance
+              ? 'Propose a change to the rules your group uses to make decisions.'
+              : 'What should ' + space.name + ' decide together?'}
+          </p>
+        </header>
+        {preBootstrap ? (
+          <div className="mb-6">
+            <Note tone="info">
+              Your group needs to agree on its rules before you can open another issue.
+            </Note>
           </div>
         ) : null}
 
-        <div className="pt-2">
-          <Button type="submit">{isGovernance ? 'Open governance Issue' : 'Open Issue'}</Button>
-        </div>
-      </form>
+        {isGovernance ? (
+          <div className="mb-6">
+            <Note tone="info">
+              <strong className="font-medium not-italic">Governance change.</strong> When a Decision
+              Record on this Issue is finalized, the proposed governance profile will be applied to
+              this Space.
+            </Note>
+          </div>
+        ) : null}
 
-      {!isGovernance ? (
-        <p className="mt-12 text-(length:--text-caption) font-[var(--font-body)] text-[color:var(--color-muted)] italic">
-          Want to change how this Space governs itself?{' '}
-          <a
-            href="?type=governance"
-            className="not-italic underline underline-offset-4 hover:text-[color:var(--color-accent)]"
-          >
-            Open a governance change Issue
+        {error ? (
+          <div className="mb-6">
+            <Note tone="error">{describeError(error)}</Note>
+          </div>
+        ) : null}
+
+        <form
+          action={isGovernance ? createGovernanceIssueAction : createIssueAction}
+          className="ic-create-form"
+        >
+          <input type="hidden" name="spaceId" value={space.id} />
+
+          <Field
+            id="title"
+            name="title"
+            label="Title"
+            placeholder="What question should the group discuss?"
+            type="text"
+            required
+            minLength={1}
+            maxLength={200}
+          />
+
+          <Textarea
+            id="scope"
+            name="scope"
+            label="Scope"
+            required
+            minLength={1}
+            maxLength={500}
+            rows={3}
+            hint="Describe what the group needs to decide and what falls outside this discussion."
+          />
+
+          {isGovernance ? <GovernanceProfileFields profile={profile} /> : null}
+
+          {profile.scopeTagVocabulary.length > 0 ? (
+            <fieldset>
+              <legend className="eyebrow mb-2">Scope tags</legend>
+              <p className="mb-4 max-w-prose text-(length:--text-caption) leading-(--text-caption--line-height) font-[var(--font-body)] text-[color:var(--color-muted)] italic">
+                If this issue goes to a referendum, members with these tags will be included
+                automatically.
+              </p>
+              <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
+                {profile.scopeTagVocabulary.map((tag) => (
+                  <label
+                    key={tag}
+                    className="flex items-center gap-2 text-(length:--text-small) font-[var(--font-body)] text-[color:var(--color-ink)]"
+                  >
+                    <input
+                      type="checkbox"
+                      name="scopeTags"
+                      value={tag}
+                      className="h-4 w-4 accent-[color:var(--color-accent)]"
+                    />
+                    {tag}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+
+          {!isGovernance ? (
+            <div>
+              <label className="flex items-start gap-3 text-(length:--text-small) font-[var(--font-body)] text-[color:var(--color-ink)]">
+                <input
+                  type="checkbox"
+                  name="hasEcologicalScope"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--color-accent)]"
+                />
+                <span>
+                  <span className="font-medium">This issue affects the local environment</span>
+                  <span className="mt-0.5 block text-(length:--text-caption) text-[color:var(--color-muted)]">
+                    Select this for questions about land use, water, habitat or other ecological
+                    concerns.
+                  </span>
+                </span>
+              </label>
+            </div>
+          ) : null}
+
+          <div className="ic-actions">
+            <Button type="submit">
+              {isGovernance ? 'Open a governance change' : 'Open an issue'}
+            </Button>
+            <a href={`/spaces/${spaceSlug}/issues`} className="ic-btn ic-secondary">
+              Cancel
+            </a>
+          </div>
+          <p className="text-sm text-[color:var(--color-muted)]">
+            Opening an issue creates a permanent entry in the group’s timeline, even if you archive
+            it later.
+          </p>
+        </form>
+        {!isGovernance && (
+          <a className="ic-anchor" href="?type=governance">
+            Propose a change to the group’s rules
           </a>
-          .
-        </p>
-      ) : null}
-
-      <footer className="mt-16 border-t border-[color:var(--color-rule)] pt-6">
-        <p className="text-(length:--text-small) leading-(--text-small--line-height) font-[var(--font-body)] text-[color:var(--color-muted)] italic">
-          The first event written to this Issue&rsquo;s Civic Memory is{' '}
-          <code className="metadata not-italic">issue_created</code>. The timeline is append-only —
-          the record never disappears, even if the Issue is later archived.
-        </p>
-      </footer>
+        )}
+      </div>
     </main>
   );
 }
@@ -193,7 +191,7 @@ function describeError(kind: string): string {
 
 function GovernanceProfileFields({ profile }: { profile: GovernanceProfile }) {
   return (
-    <div className="space-y-10">
+    <div className="ic-create-form">
       <fieldset className="space-y-5">
         <legend className="eyebrow mb-1 text-[color:var(--color-ink)]">Deliberation floors</legend>
         <p className="text-(length:--text-caption) text-[color:var(--color-muted)] italic">

@@ -1,8 +1,11 @@
 import { notFound, redirect } from 'next/navigation';
+import Link from 'next/link';
+import { Plus } from 'lucide-react';
 import { requireSession } from '@/server/auth';
 import { getNeighborhoodBySlugForMember } from '@/server/neighborhoods';
 import { listResourcesForNeighborhood } from '@/server/resources';
 import { ResourcesView } from '@/components/local-commons/resources-view';
+import styles from '@/components/local-commons/neighborhood-board.module.css';
 
 type RouteParams = { neighborhoodSlug: string };
 
@@ -17,23 +20,18 @@ export default async function ResourcesPage({ params }: { params: Promise<RouteP
   const resources = await listResourcesForNeighborhood(result.neighborhood.id);
 
   return (
-    <main
-      data-density="standard"
-      className="mx-auto w-full max-w-(--container-folio) px-6 py-8 sm:px-10 sm:py-10"
-    >
-      <header className="mb-6 flex items-center justify-between border-b border-[color:var(--color-rule)] pb-5">
+    <main data-density="standard" className={styles.main}>
+      <header className={styles.pageHeader}>
         <div>
-          <div className="eyebrow mb-1">Registry</div>
-          <h1 className="text-(length:--text-heading) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)]">
-            Resources
-          </h1>
+          <h1 className={styles.heading}>Resources</h1>
+          <p className={styles.description}>
+            Find tools to borrow, spaces to use, and skills your neighbors can share.
+          </p>
         </div>
-        <a
-          href={`/neighborhoods/${neighborhoodSlug}/resources/new`}
-          className="rounded border border-[color:var(--color-rule)] px-3 py-1.5 text-(length:--text-small) font-[var(--font-display)] font-medium text-[color:var(--color-ink)] transition-colors hover:bg-[color:var(--color-paper-deep)]"
-        >
-          + Add
-        </a>
+        <Link href={`/neighborhoods/${neighborhoodSlug}/resources/new`} className={styles.primary}>
+          <Plus size={17} aria-hidden="true" />
+          Add a resource
+        </Link>
       </header>
 
       <ResourcesView resources={resources} neighborhoodSlug={neighborhoodSlug} />

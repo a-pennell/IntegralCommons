@@ -2,7 +2,9 @@ import type { Route } from 'next';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Note } from '@/components/ui/note';
-import { PageHeader } from '@/components/ui/page-header';
+import { Wordmark } from '@/components/ui/wordmark';
+import { CommonsScene } from '@/components/ui/commons-scene';
+import { ArrowRight } from 'lucide-react';
 import { requestMagicLinkAction } from './action';
 
 type SearchParams = { sent?: string; error?: string; next?: string; deleted?: string };
@@ -15,75 +17,73 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const isDeleted = params.deleted === 'true';
 
   return (
-    <main className="mx-auto w-full max-w-(--container-form) px-6 py-20">
-      <PageHeader
-        eyebrow="Sign in"
-        title="Welcome back"
-        lede="No passwords. We send a single-use sign-in link to your email."
-      />
-
-      {isDeleted ? (
-        <div className="mb-8">
-          <Note tone="info">
-            Your account has been deleted. Your email and name have been removed. Thank you for
-            being part of the community.
-          </Note>
+    <main className="ic-login">
+      <section>
+        <div className="ic-cover">
+          <Wordmark />
+          <p>Make decisions and share resources with your neighbors.</p>
+          <CommonsScene />
         </div>
-      ) : null}
+        <div className="ic-access">
+          <h1>{sentTo ? 'Check your inbox' : 'Sign in'}</h1>
+          <p className="ic-intro">
+            {sentTo
+              ? 'Open the link on this device to sign in.'
+              : 'Enter your email to get a one-time sign-in link.'}
+          </p>
+          {isDeleted ? (
+            <div className="mb-8">
+              <Note tone="info">
+                Your account has been deleted. Your email and name have been removed. Thank you for
+                being part of the community.
+              </Note>
+            </div>
+          ) : null}
 
-      {sentTo ? (
-        <div className="mb-8">
-          <Note>
-            A sign-in link has been sent to <strong className="font-medium">{sentTo}</strong>. It
-            expires in 15 minutes and can be used once.{' '}
-            <a
-              className="underline decoration-[color:var(--color-accent)] underline-offset-4"
-              href={'/login' satisfies Route}
-            >
-              Send another
-            </a>
-            .
-          </Note>
+          {sentTo ? (
+            <div className="mb-8">
+              <Note>
+                A sign-in link has been sent to <strong className="font-medium">{sentTo}</strong>.
+                It expires in 15 minutes and can be used once.{' '}
+                <a
+                  className="underline decoration-[color:var(--color-accent)] underline-offset-4"
+                  href={'/login' satisfies Route}
+                >
+                  Send another
+                </a>
+                .
+              </Note>
+            </div>
+          ) : null}
+
+          {errorKind ? (
+            <div className="mb-8">
+              <Note tone="error">{renderErrorMessage(errorKind)}</Note>
+            </div>
+          ) : null}
+
+          <form action={requestMagicLinkAction}>
+            <Field
+              id="email"
+              name="email"
+              label="Email address"
+              type="email"
+              required
+              autoComplete="email"
+              inputMode="email"
+              placeholder="you@example.com"
+            />
+            {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
+            <Button type="submit">
+              Send sign-in link <ArrowRight size={16} aria-hidden />
+            </Button>
+          </form>
+
+          <footer>
+            <a href="/framework">Read the Governance Framework</a>
+          </footer>
         </div>
-      ) : null}
-
-      {errorKind ? (
-        <div className="mb-8">
-          <Note tone="error">{renderErrorMessage(errorKind)}</Note>
-        </div>
-      ) : null}
-
-      <form action={requestMagicLinkAction} className="flex flex-col gap-8">
-        <Field
-          id="email"
-          name="email"
-          label="Email address"
-          type="email"
-          required
-          autoComplete="email"
-          inputMode="email"
-          placeholder="you@example.com"
-        />
-        {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
-        <div className="pt-2">
-          <Button type="submit">Send sign-in link</Button>
-        </div>
-      </form>
-
-      <footer className="mt-16 border-t border-[color:var(--color-rule)] pt-8">
-        <p className="text-(length:--text-small) leading-(--text-small--line-height) text-[color:var(--color-muted)] italic">
-          CommonGround uses magic-link sign-in. Every link is single-use and expires after fifteen
-          minutes.
-        </p>
-        <p className="mt-4 text-(length:--text-small) leading-(--text-small--line-height)">
-          <a
-            href="/framework"
-            className="text-[color:var(--color-ink-soft)] underline underline-offset-4 hover:text-[color:var(--color-accent)]"
-          >
-            Read the Governance Framework
-          </a>
-        </p>
-      </footer>
+      </section>
     </main>
   );
 }

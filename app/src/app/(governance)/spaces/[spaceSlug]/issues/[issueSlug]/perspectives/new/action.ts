@@ -66,5 +66,7 @@ export async function submitPerspectiveAction(formData: FormData): Promise<void>
     redirect(`${backBase}/perspectives/new${replyQs}${replyQs ? '&' : '?'}error=${kind}`);
   }
 
-  redirect(`${backBase}#perspectives`);
+  redirect(
+    `${backBase}?posted=${result.value.perspectiveId}#perspective-${result.value.perspectiveId}`,
+  );
 }

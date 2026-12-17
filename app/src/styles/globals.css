@@ -1,26 +1,20 @@
 @import 'tailwindcss';
+@import './workspace.css';
+@import './community.css';
 
 @theme {
-  /* Surface — clean neutral, slight cool cast. */
-  --color-paper: #ffffff;
-  --color-paper-deep: #f1f5f9;
-  --color-paper-soft: #f8fafc;
-  --color-ink: #0f172a;
-  --color-ink-soft: #334155;
-  --color-rule: #e2e8f0;
-  --color-rule-strong: #94a3b8;
-  --color-muted: #64748b;
-
-  /* Accents.
-   * - blue:      in-progress, attention, action, interactive.
-   * - navy:      irreversible authority — finalized decisions, closed referenda.
-   * - slate:     procedural metadata — countdowns, timeline timestamps.
-   * - sky:       page-level highlights / selection backgrounds.
-   */
-  --color-accent: #1d4ed8;
-  --color-oxblood: #1e3a8a;
-  --color-stuart: #475569;
-  --color-accent-soft: #dbeafe;
+  --color-paper: #fff;
+  --color-paper-soft: #fafbf8;
+  --color-paper-deep: #eef2ee;
+  --color-ink: #182e2b;
+  --color-ink-soft: #40534e;
+  --color-muted: #5c6c67;
+  --color-rule: #dbe3de;
+  --color-rule-strong: #8c9e96;
+  --color-accent: #12604f;
+  --color-accent-soft: #e3f2e9;
+  --color-oxblood: #123f37;
+  --color-stuart: #515f5a;
 
   /* Typography — three voices, each with a job.
    *   display  Public Sans    architectural wayfinding (display, title, heading, eyebrow, button)
@@ -35,15 +29,15 @@
   --font-mono:
     var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Compact type scale — dense SaaS information hierarchy. */
+  /* Reading sizes shared by deliberations, local requests and the food network. */
   --text-display: 40px;
   --text-display--line-height: 1.1;
   --text-display--letter-spacing: -0.02em;
   --text-display--font-weight: 700;
 
-  --text-title: 26px;
+  --text-title: clamp(27px, 3vw, 34px);
   --text-title--line-height: 1.2;
-  --text-title--letter-spacing: -0.015em;
+  --text-title--letter-spacing: -0.035em;
   --text-title--font-weight: 700;
 
   --text-heading: 18px;
@@ -55,11 +49,11 @@
   --text-lede--line-height: 1.6;
   --text-lede--font-weight: 400;
 
-  --text-body: 14px;
+  --text-body: 15px;
   --text-body--line-height: 1.6;
   --text-body--font-weight: 400;
 
-  --text-small: 13px;
+  --text-small: 14px;
   --text-small--line-height: 1.5;
   --text-small--font-weight: 400;
 
@@ -67,7 +61,7 @@
   --text-caption--line-height: 1.4;
   --text-caption--font-weight: 400;
 
-  --text-label: 10px;
+  --text-label: 11px;
   --text-label--line-height: 1.4;
   --text-label--letter-spacing: 0.12em;
   --text-label--font-weight: 600;
@@ -75,10 +69,10 @@
   /* Layout containers. */
   --container-content: 1100px;
   --container-prose: 640px;
-  --container-form: 440px;
-  --container-folio: 880px;
-  --container-shell-sidebar: 220px;
-  --container-shell-topbar: 48px;
+  --container-form: 520px;
+  --container-folio: 1000px;
+  --container-shell-sidebar: 254px;
+  --container-shell-topbar: 66px;
 }
 
 :root {
@@ -87,7 +81,7 @@
 
 html,
 body {
-  background: var(--color-paper);
+  background: var(--color-paper-soft);
   color: var(--color-ink);
   font-family: var(--font-body);
   font-size: var(--text-body);
@@ -178,5 +172,161 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+:where(button:not(:disabled), [role='button'], summary) {
+  cursor: pointer;
+}
+:where(h1, h2, h3, p, dd, li) {
+  overflow-wrap: anywhere;
+}
+:where(button, a, input, label, textarea, select) {
+  touch-action: manipulation;
+}
+:where(input, select, textarea) {
+  accent-color: var(--color-accent);
+}
+:where(button:disabled) {
+  cursor: not-allowed;
+}
+.ic-label {
+  font-weight: 600;
+  font-size: 14px;
+}
+.ic-input {
+  display: block;
+  width: 100%;
+  background: #fff;
+  border: 1px solid #96a69f;
+  border-radius: 8px;
+  padding: 11px 13px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.ic-input::placeholder {
+  color: var(--color-muted);
+}
+.ic-input:focus {
+  border-color: var(--color-accent);
+  outline: 3px solid #12604f26;
+  outline-offset: 0;
+}
+.ic-input:disabled {
+  background: var(--color-paper-deep);
+}
+.ic-input[aria-invalid='true'] {
+  border-color: #a03622;
+}
+.ic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  line-height: 1.25;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color 0.15s;
+}
+.ic-btn:disabled {
+  opacity: 0.55;
+}
+.ic-primary {
+  color: #fff;
+  background: var(--color-accent);
+}
+.ic-primary:hover:not(:disabled) {
+  background: var(--color-oxblood);
+}
+.ic-secondary {
+  background: white;
+  color: var(--color-ink);
+  border: 1px solid #c7d3cd;
+}
+.ic-secondary:hover:not(:disabled),
+.ic-ghost:hover:not(:disabled) {
+  background: var(--color-paper-deep);
+}
+.ic-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.4;
+  font-weight: 600;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 4px 9px;
+  color: #43574f;
+  background: #edf1ef;
+  white-space: nowrap;
+}
+.ic-stamp::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ic-stamp[data-status='open'],
+.ic-stamp[data-status='initiating'],
+.ic-stamp[data-status='active'],
+.ic-stamp[data-status='in_session'] {
+  color: #13604d;
+  background: #dff3e7;
+}
+.ic-stamp[data-status='exploring'],
+.ic-stamp[data-status='deliberating'],
+.ic-stamp[data-status='invited'] {
+  color: #385990;
+  background: #e8efff;
+}
+.ic-stamp[data-status='decided'],
+.ic-stamp[data-status='closed'],
+.ic-stamp[data-status='granted'] {
+  color: #574097;
+  background: #eeeafa;
+}
+.ic-stamp[data-status='stalled'],
+.ic-stamp[data-status='reopened'],
+.ic-stamp[data-status='voting'] {
+  color: #89500b;
+  background: #fff0d4;
+}
+.ic-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-bottom: 1px solid var(--color-rule);
+  padding-bottom: 14px;
+  margin-bottom: 18px;
+}
+.ic-section h2 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.ic-section h2 span {
+  margin-left: 9px;
+  font-size: 14px;
+  color: var(--color-muted);
+  font-weight: 500;
+}
+.ic-section a {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+.ic-section a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 640px) {
+  .ic-btn {
+    min-height: 44px;
   }
 }

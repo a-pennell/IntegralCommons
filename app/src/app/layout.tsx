@@ -1,14 +1,6 @@
 import type { Metadata } from 'next';
-import { Source_Serif_4, IBM_Plex_Mono, Public_Sans } from 'next/font/google';
+import { IBM_Plex_Mono, Public_Sans } from 'next/font/google';
 import '@/styles/globals.css';
-
-const sourceSerif = Source_Serif_4({
-  subsets: ['latin'],
-  weight: ['300', '400', '500', '600', '700'],
-  style: ['normal', 'italic'],
-  variable: '--font-source-serif',
-  display: 'swap',
-});
 
 const publicSans = Public_Sans({
   subsets: ['latin'],
@@ -38,10 +30,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${sourceSerif.variable} ${publicSans.variable} ${plexMono.variable}`}
-    >
+    <html lang="en" className={`${publicSans.variable} ${plexMono.variable}`}>
       <body>{children}</body>
     </html>
   );

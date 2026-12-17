@@ -1,8 +1,10 @@
 import { notFound, redirect } from 'next/navigation';
+import Link from 'next/link';
+import { ChevronRight, CircleHelp, HandHeart, Plus } from 'lucide-react';
 import { requireSession } from '@/server/auth';
 import { getNeighborhoodBySlugForMember } from '@/server/neighborhoods';
 import { listActiveNeedsOffers } from '@/server/needs-offers';
-import { Note } from '@/components/ui/note';
+import styles from '@/components/local-commons/neighborhood-board.module.css';
 
 type RouteParams = { neighborhoodSlug: string };
 type SearchParams = { tab?: string };
@@ -23,76 +25,82 @@ export default async function NeedsOffersPage({
   if (!result) notFound();
 
   const activeTab = tab === 'offers' ? 'offers' : 'needs';
-  const items = await listActiveNeedsOffers(
-    result.neighborhood.id,
-    activeTab === 'needs' ? 'need' : 'offer',
-  );
+  const kind = activeTab === 'needs' ? 'need' : 'offer';
+  const items = await listActiveNeedsOffers(result.neighborhood.id, kind);
+  const KindIcon = kind === 'need' ? CircleHelp : HandHeart;
+  const basePath = `/neighborhoods/${neighborhoodSlug}/needs-offers` as const;
 
   return (
-    <main
-      data-density="standard"
-      className="mx-auto w-full max-w-(--container-folio) px-6 py-8 sm:px-10 sm:py-10"
-    >
-      <header className="mb-6 flex items-center justify-between border-b border-[color:var(--color-rule)] pb-5">
+    <main data-density="standard" className={styles.main}>
+      <header className={styles.pageHeader}>
         <div>
-          <div className="eyebrow mb-1">Mutual Aid</div>
-          <h1 className="text-(length:--text-heading) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)]">
-            Needs &amp; Offers
-          </h1>
+          <h1 className={styles.heading}>Needs &amp; Offers</h1>
+          <p className={styles.description}>
+            Ask for a hand, see what your neighbors need, or offer what you can share.
+          </p>
         </div>
-        <a
-          href={`/neighborhoods/${neighborhoodSlug}/needs-offers/new`}
-          className="rounded border border-[color:var(--color-rule)] px-3 py-1.5 text-(length:--text-small) font-[var(--font-display)] font-medium text-[color:var(--color-ink)] transition-colors hover:bg-[color:var(--color-paper-deep)]"
-        >
-          + Post
-        </a>
+        <Link href={`${basePath}/new`} className={styles.primary}>
+          <Plus size={17} aria-hidden="true" />
+          Post a need or offer
+        </Link>
       </header>
 
-      {/* Tab bar */}
-      <nav className="mb-6 flex gap-1">
-        {(['needs', 'offers'] as const).map((t) => {
-          const isActive = activeTab === t;
-          return (
-            <a
-              key={t}
-              href={`/neighborhoods/${neighborhoodSlug}/needs-offers${t === 'offers' ? '?tab=offers' : ''}`}
-              className={`rounded px-3 py-1.5 text-(length:--text-small) font-[var(--font-display)] capitalize transition-colors ${
-                isActive
-                  ? 'bg-[color:var(--color-accent-soft)] font-medium text-[color:var(--color-accent)]'
-                  : 'font-normal text-[color:var(--color-ink-soft)] hover:bg-[color:var(--color-paper-deep)] hover:text-[color:var(--color-ink)]'
-              }`}
-            >
-              {t}
-            </a>
-          );
-        })}
-      </nav>
+      <div className={styles.toolbar}>
+        <nav aria-label="Notice type" className={styles.segments}>
+          <a
+            href={basePath}
+            aria-current={activeTab === 'needs' ? 'page' : undefined}
+            className={styles.segment}
+          >
+            <CircleHelp size={16} aria-hidden="true" />
+            Needs
+          </a>
+          <a
+            href={`${basePath}?tab=offers`}
+            aria-current={activeTab === 'offers' ? 'page' : undefined}
+            className={styles.segment}
+          >
+            <HandHeart size={16} aria-hidden="true" />
+            Offers
+          </a>
+        </nav>
+        <span className={styles.count}>
+          {items.length} active {items.length === 1 ? kind : activeTab}
+        </span>
+      </div>
 
       {items.length === 0 ? (
-        <Note tone="info">No active {activeTab} right now.</Note>
+        <div className={styles.empty}>
+          <span className={styles.rowIcon} data-kind={kind}>
+            <KindIcon size={18} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className={styles.emptyTitle}>No active {activeTab} right now</h2>
+            <p className={styles.emptyText}>
+              {kind === 'need'
+                ? 'Post a need to let your neighbors know how they can help.'
+                : 'Post an offer to let your neighbors know what you can share.'}
+            </p>
+          </div>
+        </div>
       ) : (
-        <ul className="divide-y divide-[color:var(--color-rule)]">
+        <ul className={styles.list}>
           {items.map((item) => (
-            <li key={item.id} className="py-4">
-              <a
-                href={`/neighborhoods/${neighborhoodSlug}/needs-offers/${item.id}`}
-                className="group block"
-              >
-                <div className="flex items-center gap-2">
-                  {item.isUrgent ? (
-                    <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-medium tracking-wider text-red-600 uppercase">
-                      Urgent
-                    </span>
+            <li key={item.id}>
+              <a href={`${basePath}/${item.id}`} className={styles.row}>
+                <span className={styles.rowIcon} data-kind={kind}>
+                  <KindIcon size={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <div className={styles.rowDetails}>
+                    <span className={styles.rowTitle}>{item.title}</span>
+                    {item.isUrgent ? <span className={styles.urgent}>Urgent</span> : null}
+                  </div>
+                  {item.body ? (
+                    <p className={`${styles.rowDescription} line-clamp-2`}>{item.body}</p>
                   ) : null}
-                  <span className="text-(length:--text-small) font-[var(--font-display)] font-medium text-[color:var(--color-ink)] group-hover:text-[color:var(--color-accent)]">
-                    {item.title}
-                  </span>
                 </div>
-                {item.body ? (
-                  <p className="mt-1 line-clamp-2 text-(length:--text-small) text-[color:var(--color-muted)]">
-                    {item.body}
-                  </p>
-                ) : null}
+                <ChevronRight size={17} aria-hidden="true" className={styles.arrow} />
               </a>
             </li>
           ))}

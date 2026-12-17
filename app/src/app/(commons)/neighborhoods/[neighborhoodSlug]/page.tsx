@@ -1,10 +1,15 @@
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
+import { ArrowUpRight, CircleHelp, Clock3, HandHeart, MapPin, Package, Plus } from 'lucide-react';
+import type { Route } from 'next';
+import type { ReactNode } from 'react';
 import { requireSession } from '@/server/auth';
 import { getNeighborhoodBySlugForMember } from '@/server/neighborhoods';
 import { listResourcesForNeighborhood } from '@/server/resources';
 import { listActiveNeedsOffers } from '@/server/needs-offers';
 import { listTransactionsForMember, computeBalance } from '@/server/time-credits';
+import { CommonsScene } from '@/components/ui/commons-scene';
+import styles from '@/components/local-commons/neighborhood-board.module.css';
 
 type RouteParams = { neighborhoodSlug: string };
 type SearchParams = { onboarding?: string; joined?: string };
@@ -36,56 +41,53 @@ export default async function NeighborhoodPage({
 
   const balance = computeBalance(transactions);
   const hasCredits = transactions.length > 0;
+  const neighborhoodPath = `/neighborhoods/${neighborhoodSlug}` as const;
 
   return (
-    <main
-      data-density="standard"
-      className="mx-auto w-full max-w-(--container-folio) px-6 py-8 sm:px-10 sm:py-10"
-    >
-      <header className="mb-6 flex items-start justify-between border-b border-[color:var(--color-rule)] pb-5">
-        <div>
-          <div className="eyebrow mb-1">Local Commons</div>
-          <h1 className="text-(length:--text-heading) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)]">
-            {result.neighborhood.name}
-          </h1>
+    <main data-density="standard" className={styles.main}>
+      <header className={styles.hero}>
+        <div className={styles.heroContent}>
+          <h1 className={styles.heading}>{result.neighborhood.name}</h1>
           {result.neighborhood.description ? (
-            <p className="mt-1 text-(length:--text-small) text-[color:var(--color-muted)]">
-              {result.neighborhood.description}
-            </p>
+            <p className={styles.description}>{result.neighborhood.description}</p>
           ) : null}
           {result.neighborhood.boundaryDescription ? (
-            <p className="mt-2 flex items-baseline gap-1.5 text-(length:--text-caption) text-[color:var(--color-muted)]">
-              <span className="shrink-0 font-medium text-[color:var(--color-ink-soft)]">
-                Boundary:
+            <p className={styles.boundary}>
+              <MapPin size={15} aria-hidden="true" />
+              <span>
+                <strong>Boundary</strong> · {result.neighborhood.boundaryDescription}
               </span>
-              {result.neighborhood.boundaryDescription}
             </p>
           ) : null}
+          {hasCredits ? (
+            <Link href={`${neighborhoodPath}/credits`} className={styles.credits}>
+              <Clock3 size={15} aria-hidden="true" />
+              <span>
+                {balance.toFixed(1)} {Math.abs(balance) === 1 ? 'hr' : 'hrs'} in time credits
+              </span>
+            </Link>
+          ) : null}
+          <div className={styles.actions}>
+            <Link href={`${neighborhoodPath}/resources/new`} className={styles.primary}>
+              <Plus size={17} aria-hidden="true" />
+              Add a resource
+            </Link>
+            <Link href={`${neighborhoodPath}/needs-offers/new`} className={styles.secondary}>
+              <CircleHelp size={17} aria-hidden="true" />
+              Ask for help
+            </Link>
+          </div>
         </div>
-
-        {/* Balance chip — only shown once member has credit activity */}
-        {hasCredits ? (
-          <Link
-            href={`/neighborhoods/${neighborhoodSlug}/credits`}
-            className="flex items-center gap-1.5 rounded border border-[color:var(--color-rule)] px-3 py-1.5 transition-colors hover:border-[color:var(--color-accent)] hover:bg-[color:var(--color-accent-soft)]"
-          >
-            <span className="tabular text-(length:--text-small) font-[var(--font-mono)] font-medium text-[color:var(--color-ink)]">
-              {balance.toFixed(1)}
-            </span>
-            <span className="text-(length:--text-caption) text-[color:var(--color-muted)]">
-              {Math.abs(balance) === 1 ? 'hr' : 'hrs'}
-            </span>
-          </Link>
-        ) : null}
+        <CommonsScene className={styles.scene ?? ''} />
       </header>
 
       {/* New-member welcome banner */}
       {isNewJoin ? (
-        <div className="mb-6 rounded border border-[color:var(--color-accent)] bg-[color:var(--color-accent-soft)] px-5 py-4">
-          <p className="text-(length:--text-small) font-[var(--font-display)] font-medium text-[color:var(--color-ink)]">
-            Welcome to {result.neighborhood.name}!{' '}
+        <div className={styles.notice}>
+          <p>
+            <strong>Welcome to {result.neighborhood.name}!</strong>{' '}
             {isAnonymousJoin
-              ? 'You joined anonymously — your name is not shared with the platform. Browse the Registry and post Needs at any time.'
+              ? 'You joined anonymously, keeping your name private from the platform. You can browse resources and post needs at any time.'
               : 'Add a resource to introduce yourself to the neighborhood, or browse what your neighbors have to share.'}
           </p>
         </div>
@@ -93,14 +95,13 @@ export default async function NeighborhoodPage({
 
       {/* Pre-seed onboarding checklist — shown once right after creation */}
       {isOnboarding && result.membership.role === 'steward' ? (
-        <div className="mb-8 rounded border border-[color:var(--color-accent)] bg-[color:var(--color-accent-soft)] p-5">
+        <div className={styles.notice}>
           <div className="eyebrow mb-1 text-[color:var(--color-accent)]">Launch checklist</div>
           <h2 className="mb-3 text-(length:--text-body) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)]">
             Seed your neighborhood before you invite anyone
           </h2>
           <p className="mb-4 text-(length:--text-small) text-[color:var(--color-ink-soft)]">
-            An empty Registry signals abandonment. A seeded one signals possibility. Aim for 10–15
-            resources before your first invite goes out.
+            List a few items or skills so new neighbors can see what they can borrow or offer.
           </p>
           <ol className="mb-5 space-y-3 text-(length:--text-small) text-[color:var(--color-ink)]">
             <li className="flex items-start gap-3">
@@ -151,72 +152,80 @@ export default async function NeighborhoodPage({
               </span>
             </li>
           </ol>
-          <div className="flex gap-3">
-            <Link
-              href={`/neighborhoods/${neighborhoodSlug}/resources/new`}
-              className="rounded bg-[color:var(--color-accent)] px-4 py-2 text-(length:--text-small) font-[var(--font-display)] font-medium text-white hover:bg-[color:var(--color-oxblood)]"
-            >
-              Add first resource →
+          <div className={styles.actions}>
+            <Link href={`${neighborhoodPath}/resources/new`} className={styles.primary}>
+              Add first resource
             </Link>
-            <Link
-              href={`/neighborhoods/${neighborhoodSlug}`}
-              className="rounded border border-[color:var(--color-rule)] px-4 py-2 text-(length:--text-small) font-[var(--font-display)] font-medium text-[color:var(--color-ink-soft)] hover:bg-[color:var(--color-paper-deep)]"
-            >
+            <Link href={neighborhoodPath} className={styles.secondary}>
               Dismiss
             </Link>
           </div>
         </div>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <SummaryCard
-          href={`/neighborhoods/${neighborhoodSlug}/resources`}
-          label="Resources"
-          count={resources.length}
-          description="Tools, spaces, and skills to borrow or share"
-        />
-        <SummaryCard
-          href={`/neighborhoods/${neighborhoodSlug}/needs-offers`}
-          label="Needs"
-          count={needs.length}
-          description="Active requests from neighbors"
-        />
-        <SummaryCard
-          href={`/neighborhoods/${neighborhoodSlug}/needs-offers?tab=offers`}
-          label="Offers"
-          count={offers.length}
-          description="Things neighbors are offering"
-        />
-      </div>
+      <section aria-labelledby="neighborhood-board">
+        <h2 id="neighborhood-board" className={styles.boardHeading}>
+          Neighborhood board
+        </h2>
+        <ul className={styles.summary}>
+          <SummaryLink
+            href={`${neighborhoodPath}/resources`}
+            kind="resource"
+            icon={<Package size={19} aria-hidden="true" />}
+            label="Resources"
+            activity={`${resources.length} listed`}
+            description="Tools, spaces, and skills neighbors share."
+          />
+          <SummaryLink
+            href={`${neighborhoodPath}/needs-offers`}
+            kind="need"
+            icon={<CircleHelp size={19} aria-hidden="true" />}
+            label="Needs"
+            activity={`${needs.length} active`}
+            description="See who could use a hand."
+          />
+          <SummaryLink
+            href={`${neighborhoodPath}/needs-offers?tab=offers`}
+            kind="offer"
+            icon={<HandHeart size={19} aria-hidden="true" />}
+            label="Offers"
+            activity={`${offers.length} active`}
+            description="See what neighbors are offering."
+          />
+        </ul>
+      </section>
     </main>
   );
 }
 
-function SummaryCard({
+function SummaryLink<Href extends string>({
   href,
+  kind,
+  icon,
   label,
-  count,
+  activity,
   description,
 }: {
-  href: string;
+  href: Route<Href>;
+  kind: 'resource' | 'need' | 'offer';
+  icon: ReactNode;
   label: string;
-  count: number;
+  activity: string;
   description: string;
 }) {
   return (
-    <Link
-      href={href}
-      className="block rounded border border-[color:var(--color-rule)] p-4 transition-colors hover:border-[color:var(--color-accent)] hover:bg-[color:var(--color-accent-soft)]"
-    >
-      <div className="tabular text-[28px] leading-none font-[var(--font-display)] font-semibold text-[color:var(--color-ink)]">
-        {count}
-      </div>
-      <div className="mt-2 text-(length:--text-small) font-[var(--font-display)] font-medium text-[color:var(--color-ink)]">
-        {label}
-      </div>
-      <p className="mt-1 text-(length:--text-caption) text-[color:var(--color-muted)]">
-        {description}
-      </p>
-    </Link>
+    <li>
+      <Link href={href} className={styles.summaryLink}>
+        <span className={styles.summaryIcon} data-kind={kind}>
+          {icon}
+        </span>
+        <ArrowUpRight size={17} aria-hidden="true" className={styles.summaryArrow} />
+        <span className={styles.summaryTitle}>
+          <span className={styles.summaryLabel}>{label}</span>
+          <span className={styles.count}>{activity}</span>
+        </span>
+        <p className={styles.summaryDescription}>{description}</p>
+      </Link>
+    </li>
   );
 }

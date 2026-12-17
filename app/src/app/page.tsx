@@ -1,3 +1,6 @@
+import { ArrowRight, House, MessagesSquare, Sprout, UserRound, Plus } from 'lucide-react';
+import { Wordmark } from '@/components/ui/wordmark';
+import { StatusStamp } from '@/components/ui/status-stamp';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { eq, and, isNull } from 'drizzle-orm';
@@ -50,123 +53,83 @@ export default async function HubPage() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-6 py-16 sm:px-10 sm:py-20">
-      <header className="mb-12">
-        <h1 className="text-(length:--text-title) font-[var(--font-display)] font-bold text-[color:var(--color-ink)]">
-          ICOS
-        </h1>
-        <p className="mt-2 text-(length:--text-lede) text-[color:var(--color-ink-soft)] italic">
-          Your neighborhood operating system.
-        </p>
+    <>
+      <header className="ic-homebar">
+        <Wordmark />
+        <Link href="/account" className="ic-anchor">
+          <UserRound size={17} aria-hidden />
+          Account
+        </Link>
       </header>
-
-      {mySpaces.length > 0 ? (
-        <section className="mb-12">
-          <div className="eyebrow mb-4">CommonGround · Governance</div>
-          <ul className="divide-y divide-[color:var(--color-rule)] border-y border-[color:var(--color-rule)]">
-            {mySpaces.map((s) => (
-              <li key={s.slug}>
-                <Link
-                  href={`/spaces/${s.slug}` as Route}
-                  className="flex items-baseline justify-between px-1 py-4 transition-colors hover:bg-[color:var(--color-paper-deep)]"
-                >
-                  <span className="text-(length:--text-body) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)]">
-                    {s.name}
-                  </span>
-                  <span className="metadata text-[color:var(--color-muted)]">
-                    {s.bootstrapCompletedAt ? 'In session' : 'In recess'}
-                  </span>
-                </Link>
-              </li>
+      <main className="ic-home">
+        <div className="ic-hubtitle">
+          <h1>Your communities</h1>
+        </div>
+        <section className="ic-placegroup">
+          <div>
+            <h2>
+              <MessagesSquare size={22} aria-hidden />
+              CommonGround
+            </h2>
+            <p>Raise an issue, hear different perspectives and record what the group decides.</p>
+          </div>
+          <div>
+            {mySpaces.map((space) => (
+              <Link key={space.slug} className="ic-place" href={`/spaces/${space.slug}` as Route}>
+                <strong>{space.name}</strong>
+                <StatusStamp status={space.bootstrapCompletedAt ? 'in_session' : 'in_recess'} />
+                <ArrowRight size={18} aria-hidden />
+              </Link>
             ))}
-          </ul>
-          <div className="mt-3">
-            <Link
-              href={'/spaces/new' as Route}
-              className="text-(length:--text-small) text-[color:var(--color-ink-soft)] hover:text-[color:var(--color-accent)]"
-            >
-              + New space
+            {!mySpaces.length && <p>Start a space or ask a member for an invitation.</p>}
+            <div className="ic-links">
+              <Link href="/spaces/new">
+                <Plus size={15} />
+                New space
+              </Link>
+            </div>
+          </div>
+        </section>
+        <section className="ic-placegroup">
+          <div>
+            <h2>
+              <House size={22} aria-hidden />
+              Local Commons
+            </h2>
+            <p>Find tools to borrow, offer a hand or ask a neighbor for help.</p>
+          </div>
+          <div>
+            {myNeighborhoods.map((n) => (
+              <Link key={n.slug} className="ic-place" href={`/neighborhoods/${n.slug}` as Route}>
+                <strong>{n.name}</strong>
+                <ArrowRight size={18} aria-hidden />
+              </Link>
+            ))}
+            <div className="ic-links">
+              <Link href="/neighborhoods">Browse neighborhoods</Link>
+              <Link href="/neighborhoods/new">
+                <Plus size={15} />
+                New neighborhood
+              </Link>
+            </div>
+          </div>
+        </section>
+        <section className="ic-placegroup">
+          <div>
+            <h2>
+              <Sprout size={22} aria-hidden />
+              Synapse
+            </h2>
+            <p>See which farms have food to share and which producers need supplies.</p>
+          </div>
+          <div>
+            <Link href="/synapse" className="ic-place">
+              <strong>Regional food network</strong>
+              <ArrowRight size={18} aria-hidden />
             </Link>
           </div>
         </section>
-      ) : (
-        <section className="mb-12">
-          <div className="eyebrow mb-4">CommonGround · Governance</div>
-          <p className="mb-3 text-(length:--text-body) text-[color:var(--color-ink-soft)]">
-            You&rsquo;re not a member of any deliberation space yet.
-          </p>
-          <Link
-            href={'/spaces/new' as Route}
-            className="text-(length:--text-body) font-[var(--font-display)] font-semibold text-[color:var(--color-accent)] hover:underline"
-          >
-            Create a space
-          </Link>
-        </section>
-      )}
-
-      <section className="mb-12">
-        <div className="eyebrow mb-4">Flow Engine · Synapse</div>
-        <Link
-          href={'/synapse' as Route}
-          className="block px-1 py-4 text-(length:--text-body) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)] transition-colors hover:bg-[color:var(--color-paper-deep)]"
-        >
-          Synapse — regional surplus visibility
-        </Link>
-      </section>
-
-      <section>
-        <div className="eyebrow mb-4">Local Commons · Neighborhoods</div>
-        {myNeighborhoods.length > 0 ? (
-          <>
-            <ul className="divide-y divide-[color:var(--color-rule)] border-y border-[color:var(--color-rule)]">
-              {myNeighborhoods.map((n) => (
-                <li key={n.slug}>
-                  <Link
-                    href={`/neighborhoods/${n.slug}` as Route}
-                    className="block px-1 py-4 text-(length:--text-body) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)] transition-colors hover:bg-[color:var(--color-paper-deep)]"
-                  >
-                    {n.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-3 flex items-center gap-4">
-              <Link
-                href={'/neighborhoods' as Route}
-                className="text-(length:--text-small) text-[color:var(--color-ink-soft)] hover:text-[color:var(--color-accent)]"
-              >
-                Browse all
-              </Link>
-              <Link
-                href={'/neighborhoods/new' as Route}
-                className="text-(length:--text-small) text-[color:var(--color-ink-soft)] hover:text-[color:var(--color-accent)]"
-              >
-                + New neighborhood
-              </Link>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="mb-3 text-(length:--text-body) text-[color:var(--color-ink-soft)]">
-              You&rsquo;re not part of any neighborhood yet.
-            </p>
-            <div className="flex items-center gap-4">
-              <Link
-                href={'/neighborhoods' as Route}
-                className="text-(length:--text-body) font-[var(--font-display)] font-semibold text-[color:var(--color-accent)] hover:underline"
-              >
-                Browse neighborhoods
-              </Link>
-              <Link
-                href={'/neighborhoods/new' as Route}
-                className="text-(length:--text-body) text-[color:var(--color-ink-soft)] hover:text-[color:var(--color-accent)]"
-              >
-                or start one
-              </Link>
-            </div>
-          </>
-        )}
-      </section>
-    </main>
+      </main>
+    </>
   );
 }

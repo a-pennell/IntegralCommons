@@ -44,6 +44,13 @@ function buildCommands(spaceSlug: string): Command[] {
       keywords: ['roll', 'capabilities'],
     },
     {
+      id: 'go-timeline',
+      label: 'Timeline',
+      href: `/spaces/${spaceSlug}/timeline`,
+      section: 'go',
+      keywords: ['history', 'civic memory'],
+    },
+    {
       id: 'go-settings',
       label: 'Governance settings',
       href: `/spaces/${spaceSlug}/settings`,
@@ -143,56 +150,27 @@ export function CommandPalette({ spaceSlug, onClose }: Props) {
     router.push(cmd.href);
   };
 
-  // Lock body scroll while open
+  const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const original = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = original;
-    };
+    const el = dialog.current!;
+    el.showModal();
+    return () => el.close();
   }, []);
-
-  // Keyboard nav — Escape, arrows, Enter
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedIdx((i) => Math.min(filtered.length - 1, i + 1));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedIdx((i) => Math.max(0, i - 1));
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        const cmd = filtered[safeIdx];
-        if (cmd) goToCommand(cmd);
-      }
-    };
-    document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
-    // goToCommand is stable for the lifetime of this render's `onClose` and `router`,
-    // but we don't include it as a dep to avoid re-binding on every render. The handler
-    // closes over `filtered` and `safeIdx`, which are deps.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtered, safeIdx, onClose]);
-
+    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [safeIdx, filtered]);
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialog}
+      className="ic-palette"
       aria-label="Command palette"
-      className="fixed inset-0 z-50"
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <button
-        type="button"
-        aria-label="Close command palette"
-        onClick={onClose}
-        className="absolute inset-0 bg-[color:var(--color-ink)]/40"
-      />
-      <div className="absolute top-[12vh] left-1/2 w-[92vw] max-w-[560px] -translate-x-1/2 border border-[color:var(--color-rule-strong)] bg-[color:var(--color-paper-soft)] shadow-[0_2px_24px_rgba(28,24,21,0.18)]">
-        <div className="border-b border-[color:var(--color-rule)] px-5 py-4">
+      <div>
+        <div className="flex items-center border-b border-[color:var(--color-rule)] px-5 py-2">
           <input
             type="text"
             autoFocus
@@ -201,15 +179,52 @@ export function CommandPalette({ spaceSlug, onClose }: Props) {
               setQuery(e.target.value);
               setSelectedIdx(0);
             }}
-            placeholder="Find or do…"
+            placeholder="Find a page or action…"
+            role="combobox"
+            aria-controls="ic-actions"
+            aria-expanded="true"
+            aria-autocomplete="list"
+            aria-activedescendant={filtered[safeIdx]?.id}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || !filtered.length) return;
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                setSelectedIdx(
+                  (safeIdx + (e.key === 'ArrowDown' ? 1 : -1) + filtered.length) % filtered.length,
+                );
+              } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const command = filtered[safeIdx];
+                if (command) goToCommand(command);
+              }
+            }}
             className="w-full bg-transparent text-(length:--text-lede) font-[var(--font-body)] text-[color:var(--color-ink)] placeholder:text-[color:var(--color-muted)] placeholder:italic focus:outline-none"
             aria-label="Search commands"
           />
+          <button
+            type="button"
+            aria-label="Close command palette"
+            onClick={onClose}
+            className="ml-3 px-2 text-sm text-[color:var(--color-accent)]"
+          >
+            Close
+          </button>
         </div>
 
-        <div ref={listRef} className="max-h-[60vh] overflow-y-auto py-2">
+        <div
+          ref={listRef}
+          id="ic-actions"
+          role="listbox"
+          aria-label="Actions"
+          className="max-h-[60vh] overflow-y-auto py-2"
+        >
           {filtered.length === 0 ? (
-            <p className="px-5 py-6 text-(length:--text-small) font-[var(--font-body)] text-[color:var(--color-muted)] italic">
+            <p
+              role="option"
+              aria-disabled="true"
+              aria-selected="false"
+              className="px-5 py-6 text-(length:--text-small) font-[var(--font-body)] text-[color:var(--color-muted)] italic"
+            >
               No matches for &ldquo;{query}&rdquo;.
             </p>
           ) : (
@@ -244,7 +259,7 @@ export function CommandPalette({ spaceSlug, onClose }: Props) {
           <KbdHint label="Esc" desc="close" />
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -264,14 +279,16 @@ function CommandSection({
   onHover: (idx: number) => void;
 }) {
   return (
-    <section className="py-1">
-      <div className="eyebrow px-5 py-2">{label}</div>
-      <ul>
+    <section role="group" aria-label={label} className="py-1">
+      <div aria-hidden="true" className="eyebrow px-5 py-2">
+        {label}
+      </div>
+      <ul role="presentation">
         {items.map((c) => {
           const globalIdx = filtered.indexOf(c);
           const selected = globalIdx === safeIdx;
           return (
-            <li key={c.id} className="relative">
+            <li role="presentation" key={c.id} className="relative">
               {selected ? (
                 <span
                   aria-hidden
@@ -280,6 +297,11 @@ function CommandSection({
               ) : null}
               <button
                 type="button"
+                role="option"
+                id={c.id}
+                aria-selected={selected}
+                tabIndex={-1}
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onSelect(c)}
                 onMouseEnter={() => onHover(globalIdx)}
                 className={`flex w-full items-baseline justify-between px-5 py-2 text-left transition-colors ${

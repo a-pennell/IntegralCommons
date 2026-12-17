@@ -1,5 +1,17 @@
 import { notFound, redirect } from 'next/navigation';
-import type { Route } from 'next';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  Check,
+  FileText,
+  History,
+  Leaf,
+  MessageSquare,
+  Plus,
+  Reply,
+} from 'lucide-react';
 import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { quorumStates } from '@/db/schema';
@@ -10,14 +22,22 @@ import { renderMarkdown } from '@/lib/markdown';
 import { getSpaceBySlugForMember } from '@/server/spaces';
 import { listSummariesForIssue, type SummaryWithAuthor } from '@/server/civic-memory';
 import { findActiveDelegations, memberHoldsCapability } from '@/server/delegations';
-import { Button } from '@/components/ui/button';
-import { Folio } from '@/components/ui/folio';
 import { StatusStamp, type Status } from '@/components/ui/status-stamp';
 import { transitionStatusAction, volunteerFacilitatorAction } from './action';
+import { getPerspectiveLens } from './perspective-lens';
+import styles from './issue-detail.module.css';
+import { Posted } from './posted';
 
 type RouteParams = { spaceSlug: string; issueSlug: string };
 
-export default async function IssueDetailPage({ params }: { params: Promise<RouteParams> }) {
+export default async function IssueDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<RouteParams>;
+  searchParams: Promise<{ posted?: string }>;
+}) {
+  const { posted } = await searchParams;
   const session = await requireSession();
   const { spaceSlug, issueSlug } = await params;
   if (!session.ok) {
@@ -67,387 +87,443 @@ export default async function IssueDetailPage({ params }: { params: Promise<Rout
 
   const canContribute = issue.status !== 'decided' && issue.status !== 'archived';
 
+  const spacePath = `/spaces/${space.space.slug}`;
+  const issuePath = `${spacePath}/issues/${issue.slug}`;
+  const perspectivePath = `${issuePath}/perspectives/new`;
+  const decisionPath = issue.currentDecisionRecordId ? `${issuePath}/decision` : null;
+  const isFacilitationStage = issue.status === 'open' || issue.status === 'exploring';
+  const canVolunteer = isFacilitationStage && !hasFacilitation && activeFacilitators.length === 0;
+  const structuredSections = [
+    { title: 'Problem framings', items: sections.problemFramings },
+    { title: 'Constraints', items: sections.constraints },
+    { title: 'Stakeholders', items: sections.stakeholders },
+    { title: 'Known facts', items: sections.knownFacts },
+    { title: 'Open questions', items: sections.openQuestions },
+  ].filter(({ items }) => items.length > 0);
+  const governanceChange = getGovernanceChange(issue.structuredSections);
+  const hasIssueBrief = structuredSections.length > 0 || governanceChange !== null;
+
   return (
-    <main
-      data-density="editorial"
-      className="mx-auto w-full max-w-(--container-folio) px-6 py-10 sm:px-10 sm:py-14"
-    >
-      <Folio
-        marginWidth="240px"
-        className=""
-        margin={
-          <>
-            {/* Citation block */}
-            <div className="eyebrow text-[color:var(--color-ink)]">Issue</div>
-            <div className="metadata tabular mt-1 text-[color:var(--color-ink)]">
-              ISS-{shortId(issue.id)}
-            </div>
-
-            {/* Status stamp */}
-            <div className="mt-5">
-              <StatusStamp status={issue.status as Status} />
-            </div>
-
-            {/* Provenance */}
-            <div className="mt-6">
-              <div className="eyebrow">Opened</div>
-              <div className="metadata tabular mt-1">{formatLongDate(issue.createdAt)}</div>
-            </div>
-
-            {/* Quorum */}
-            {quorum ? (
-              <div className="mt-6">
-                <div className="eyebrow">Quorum</div>
-                <div className="metadata tabular mt-1">
-                  Awareness {quorum.awarenessCount} of {quorum.awarenessRequired}
-                </div>
-                <div className="metadata tabular">
-                  Participation {quorum.participationCount} of {quorum.participationRequired}
-                </div>
-                {quorum.deliberationPeriodEndsAt ? (
-                  <div className="metadata tabular mt-2 text-[color:var(--color-stuart)]">
-                    Period ends {formatShortDate(quorum.deliberationPeriodEndsAt)}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-
-            {/* Volunteer to facilitate — visible when no facilitator yet */}
-            {!hasFacilitation &&
-            activeFacilitators.length === 0 &&
-            (issue.status === 'open' || issue.status === 'exploring') ? (
-              <div className="mt-6 border-t border-[color:var(--color-rule)] pt-4">
-                <div className="eyebrow text-[color:var(--color-ink)]">Facilitation</div>
-                <p className="metadata mt-2 text-[color:var(--color-muted)] italic">
-                  No facilitator yet.
-                </p>
-                <form action={volunteerFacilitatorAction} className="mt-3">
-                  <input type="hidden" name="issueId" value={issue.id} />
-                  <input type="hidden" name="spaceId" value={space.space.id} />
-                  <input type="hidden" name="spaceSlug" value={space.space.slug} />
-                  <input type="hidden" name="issueSlug" value={issue.slug} />
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    className="w-full text-left text-(length:--text-small)"
-                  >
-                    Volunteer to facilitate
-                  </Button>
-                </form>
-              </div>
-            ) : null}
-
-            {/* Facilitator controls */}
-            {hasFacilitation && (issue.status === 'open' || issue.status === 'exploring') ? (
-              <div className="mt-6 border-t border-[color:var(--color-rule)] pt-4">
-                <div className="eyebrow text-[color:var(--color-ink)]">Facilitator</div>
-                {issue.status === 'open' ? (
-                  <>
-                    <form action={transitionStatusAction} className="mt-3">
-                      <input type="hidden" name="issueId" value={issue.id} />
-                      <input type="hidden" name="spaceId" value={space.space.id} />
-                      <input type="hidden" name="toStatus" value="exploring" />
-                      <input type="hidden" name="spaceSlug" value={space.space.slug} />
-                      <input type="hidden" name="issueSlug" value={issue.slug} />
-                      <Button
-                        type="submit"
-                        variant="secondary"
-                        className="w-full text-left text-(length:--text-small)"
-                      >
-                        Begin deliberation →
-                      </Button>
-                      <p className="metadata mt-2 text-[color:var(--color-muted)] italic">
-                        Moves to Exploring. Members may add perspectives.
-                      </p>
-                    </form>
-                    <div className="mt-3">
-                      <a
-                        href={`/spaces/${space.space.slug}/issues/${issue.slug}/edit` as Route}
-                        className="text-(length:--text-small) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)] underline underline-offset-4 hover:text-[color:var(--color-accent)]"
-                      >
-                        Edit framing →
-                      </a>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <form action={transitionStatusAction} className="mt-3">
-                      <input type="hidden" name="issueId" value={issue.id} />
-                      <input type="hidden" name="spaceId" value={space.space.id} />
-                      <input type="hidden" name="toStatus" value="open" />
-                      <input type="hidden" name="spaceSlug" value={space.space.slug} />
-                      <input type="hidden" name="issueSlug" value={issue.slug} />
-                      <Button
-                        type="submit"
-                        variant="secondary"
-                        className="w-full text-left text-(length:--text-small)"
-                      >
-                        ← Return to Open
-                      </Button>
-                    </form>
-                    <div className="mt-3 flex flex-col gap-2">
-                      <a
-                        href={
-                          `/spaces/${space.space.slug}/issues/${issue.slug}/decision/draft` as Route
-                        }
-                        className="text-(length:--text-small) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)] underline underline-offset-4 hover:text-[color:var(--color-accent)]"
-                      >
-                        Draft Decision Record →
-                      </a>
-                      <a
-                        href={
-                          `/spaces/${space.space.slug}/issues/${issue.slug}/summary/new` as Route
-                        }
-                        className="text-(length:--text-small) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)] underline underline-offset-4 hover:text-[color:var(--color-accent)]"
-                      >
-                        Publish summary →
-                      </a>
-                      <a
-                        href={`/spaces/${space.space.slug}/issues/${issue.slug}/edit` as Route}
-                        className="text-(length:--text-small) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)] underline underline-offset-4 hover:text-[color:var(--color-accent)]"
-                      >
-                        Edit framing →
-                      </a>
-                    </div>
-                  </>
-                )}
-              </div>
-            ) : null}
-
-            {/* Tags */}
-            {issue.scopeTags.length > 0 ? (
-              <div className="mt-6">
-                <div className="eyebrow">Tags</div>
-                <div className="metadata tabular mt-1">{issue.scopeTags.join(', ')}</div>
-              </div>
-            ) : null}
-
-            {/* Ecological scope flag */}
+    <main className={styles.page}>
+      <a href={`${spacePath}/issues`} className={styles.backLink}>
+        <ArrowLeft aria-hidden="true" size={16} />
+        All issues
+      </a>
+      <header>
+        <div className={styles.heroMeta}>
+          <StatusStamp status={issue.status as Status} />
+          <span className={styles.issueId}>ISS-{shortId(issue.id)}</span>
+          <span className={styles.opened}>
+            Opened{' '}
+            <time dateTime={issue.createdAt.toISOString()}>{formatLongDate(issue.createdAt)}</time>
+          </span>
+        </div>
+        <div className={styles.heroContent}>
+          <div>
+            <h1 className={styles.title}>{issue.title}</h1>
+            <p className={styles.scope}>{issue.scope}</p>
+          </div>
+          {canContribute ? (
+            <a href={perspectivePath} className={styles.primaryButton}>
+              <Plus aria-hidden="true" size={16} />
+              Add a perspective
+            </a>
+          ) : decisionPath ? (
+            <a href={decisionPath} className={styles.primaryButton}>
+              <FileText aria-hidden="true" size={16} />
+              View decision
+            </a>
+          ) : null}
+        </div>
+        {issue.scopeTags.length > 0 || issue.hasEcologicalScope ? (
+          <ul className={styles.tags} aria-label="Issue scope tags">
+            {issue.scopeTags.map((tag, index) => (
+              <li className={styles.tag} key={`${tag}-${index}`}>
+                {tag}
+              </li>
+            ))}
             {issue.hasEcologicalScope ? (
-              <div className="mt-6">
-                <div className="eyebrow">Scope</div>
-                <div className="mt-1 inline-flex items-center gap-1.5 rounded border border-green-200 bg-green-50 px-2 py-1 text-(length:--text-caption) font-[var(--font-mono)] text-green-700">
-                  <span>🌿</span>
-                  <span>Ecological</span>
-                </div>
-              </div>
+              <li className={`${styles.tag} ${styles.ecologicalTag}`}>
+                <Leaf aria-hidden="true" size={13} />
+                Ecological
+              </li>
             ) : null}
+          </ul>
+        ) : null}
+      </header>
 
-            {/* See also */}
-            <div className="mt-6">
-              <div className="eyebrow">See also</div>
-              <div className="metadata mt-1">
-                <a
-                  href={`/spaces/${space.space.slug}/issues/${issue.slug}/timeline` as Route}
-                  className="underline underline-offset-4 hover:text-[color:var(--color-accent)]"
-                >
-                  Civic Memory
-                </a>
-              </div>
-            </div>
-          </>
-        }
-      >
-        {/* Title block */}
-        <header className="mb-10">
-          <h1 className="text-(length:--text-display) leading-(--text-display--line-height) font-[var(--font-display)] font-extrabold tracking-(--text-display--letter-spacing) text-[color:var(--color-ink)]">
-            {issue.title}
-          </h1>
-          <p className="mt-5 max-w-prose text-(length:--text-lede) leading-(--text-lede--line-height) font-[var(--font-body)] text-[color:var(--color-ink-soft)] italic">
-            {issue.scope}
-          </p>
-        </header>
+      <nav className={styles.sectionNav} aria-label="Issue navigation">
+        {hasIssueBrief ? <a href="#issue-brief">Issue brief</a> : null}
+        <a href="#perspectives">
+          Perspectives <span className={styles.count}>{perspectives.length}</span>
+        </a>
+        <a href={`${issuePath}/timeline`}>
+          <History aria-hidden="true" size={16} />
+          Civic Memory
+        </a>
+        {canContribute && decisionPath ? <a href={decisionPath}>Decision record</a> : null}
+      </nav>
 
-        {issue.status === 'stalled' && quorum ? (
-          <aside className="mb-10 border-l-2 border-[color:var(--color-oxblood)] bg-[color:var(--color-paper-soft)] py-3 pl-5">
-            <div className="eyebrow text-[color:var(--color-oxblood)]">
-              Stalled — insufficient awareness
-            </div>
-            <p className="mt-2 max-w-prose text-(length:--text-small) leading-(--text-small--line-height) font-[var(--font-body)] text-[color:var(--color-ink-soft)]">
-              This issue cannot proceed to a decision until more members have viewed it. Current
-              awareness: {quorum.awarenessCount} of {quorum.awarenessRequired} required (
+      {issue.status === 'stalled' && quorum ? (
+        <aside className={styles.stalled}>
+          <AlertCircle aria-hidden="true" size={19} />
+          <div>
+            <h2>More members need to view this issue</h2>
+            <p>
+              A decision is on hold until the awareness threshold is met. {quorum.awarenessCount} of{' '}
+              {quorum.awarenessRequired} required members have viewed this issue (
               {Math.round((quorum.awarenessCount / Math.max(quorum.awarenessRequired, 1)) * 100)}
               %). Share this issue with other members of the Space.
             </p>
+          </div>
+        </aside>
+      ) : null}
+
+      <div className={styles.workspace}>
+        {quorum || canVolunteer || (hasFacilitation && isFacilitationStage) ? (
+          <aside className={styles.rail} aria-label="Issue progress and facilitation">
+            {quorum ? (
+              <section className={styles.railPanel} aria-labelledby="quorum-heading">
+                <h2 className={styles.railTitle} id="quorum-heading">
+                  Quorum
+                </h2>
+                <div className={styles.quorumMetrics}>
+                  <QuorumMetric
+                    label="Awareness"
+                    description="Members who viewed this issue"
+                    count={quorum.awarenessCount}
+                    required={quorum.awarenessRequired}
+                  />
+                  <QuorumMetric
+                    label="Participation"
+                    description="Members who posted a perspective"
+                    count={quorum.participationCount}
+                    required={quorum.participationRequired}
+                  />
+                </div>
+                <div className={styles.quorumFooter}>
+                  <p className={styles.quorumStatus} data-met={quorum.decisionQuorumMet}>
+                    {quorum.decisionQuorumMet ? <Check aria-hidden="true" size={15} /> : null}
+                    {quorum.decisionQuorumMet ? 'Decision quorum met' : 'Decision quorum pending'}
+                  </p>
+                  {!quorum.decisionQuorumMet &&
+                    quorum.awarenessCount >= quorum.awarenessRequired &&
+                    quorum.participationCount >= quorum.participationRequired && (
+                      <p className={styles.hint}>
+                        Both participation thresholds are met. The decision method has its own
+                        requirements.
+                      </p>
+                    )}
+                  {quorum.deliberationPeriodEndsAt ? (
+                    <div className={styles.period}>
+                      <CalendarDays aria-hidden="true" size={16} />
+                      <div>
+                        <span>Deliberation deadline</span>
+                        <time dateTime={quorum.deliberationPeriodEndsAt.toISOString()}>
+                          {formatShortDate(quorum.deliberationPeriodEndsAt)}
+                        </time>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              </section>
+            ) : null}
+
+            {canVolunteer ? (
+              <section className={styles.railPanel} aria-labelledby="facilitation-heading">
+                <h2 className={styles.railTitle} id="facilitation-heading">
+                  Facilitation
+                </h2>
+                <p className={styles.hint}>No facilitator yet.</p>
+                <form action={volunteerFacilitatorAction}>
+                  <IssueActionFields
+                    issueId={issue.id}
+                    spaceId={space.space.id}
+                    spaceSlug={space.space.slug}
+                    issueSlug={issue.slug}
+                  />
+                  <button type="submit" className={styles.secondaryButton}>
+                    Volunteer to facilitate
+                  </button>
+                </form>
+              </section>
+            ) : null}
+
+            {hasFacilitation && isFacilitationStage ? (
+              <section className={styles.railPanel} aria-labelledby="facilitation-heading">
+                <h2 className={styles.railTitle} id="facilitation-heading">
+                  Facilitator tools
+                </h2>
+                <form action={transitionStatusAction}>
+                  <IssueActionFields
+                    issueId={issue.id}
+                    spaceId={space.space.id}
+                    spaceSlug={space.space.slug}
+                    issueSlug={issue.slug}
+                  />
+                  <input
+                    type="hidden"
+                    name="toStatus"
+                    value={issue.status === 'open' ? 'exploring' : 'open'}
+                  />
+                  <button type="submit" className={styles.secondaryButton}>
+                    {issue.status === 'open' ? 'Begin deliberation' : 'Return to Open'}
+                  </button>
+                  {issue.status === 'open' ? (
+                    <p className={styles.hint}>Moves the issue to Exploring.</p>
+                  ) : null}
+                </form>
+                <div className={styles.railLinks}>
+                  {issue.status === 'exploring' ? (
+                    <a className={styles.textLink} href={`${issuePath}/decision/draft`}>
+                      Draft Decision Record <ArrowRight aria-hidden="true" size={14} />
+                    </a>
+                  ) : null}
+                  <a className={styles.textLink} href={`${issuePath}/edit`}>
+                    Edit framing <ArrowRight aria-hidden="true" size={14} />
+                  </a>
+                </div>
+              </section>
+            ) : null}
           </aside>
         ) : null}
 
-        {/* Governance profile diff — rendered for governance change issues */}
-        <GovernanceChangeDiff raw={issue.structuredSections} />
-
-        {/* Structured sections — empty for governance issues, populated for standard issues */}
-        <StructuredSection title="Problem framings" items={sections.problemFramings} />
-        <StructuredSection title="Constraints" items={sections.constraints} />
-        <StructuredSection title="Stakeholders" items={sections.stakeholders} />
-        <StructuredSection title="Known facts" items={sections.knownFacts} />
-        <StructuredSection title="Open questions" items={sections.openQuestions} />
-
-        {/* Official summary */}
-        {summaries.length > 0 || hasFacilitation ? (
-          <section className="mt-14 border-t-2 border-b-2 border-[color:var(--color-ink)] py-8">
-            <header className="mb-5 flex items-baseline justify-between">
-              <div>
-                <div className="eyebrow text-[color:var(--color-ink)]">Official summary</div>
-                {summaries[0] ? (
-                  <div className="metadata tabular mt-1">
-                    v{summaries[0].version} · {summaries[0].authorDisplayName ?? '[removed]'} ·{' '}
-                    {formatShortDate(summaries[0].publishedAt)}
-                  </div>
-                ) : null}
+        <div className={styles.issueContent}>
+          {hasIssueBrief ? (
+            <section className={styles.brief} id="issue-brief" aria-labelledby="brief-heading">
+              <h2 className={styles.sectionTitle} id="brief-heading">
+                Issue brief
+              </h2>
+              <div className={styles.briefPanel}>
+                {governanceChange ? <GovernanceChangeDiff diff={governanceChange} /> : null}
+                {structuredSections.map(({ title, items }) => (
+                  <section className={styles.briefSection} key={title}>
+                    <h3>{title}</h3>
+                    <ul>
+                      {items.map((line, index) => (
+                        <li key={index}>{line}</li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
               </div>
-              {hasFacilitation ? (
-                <a
-                  href={`/spaces/${space.space.slug}/issues/${issue.slug}/summary/new` as Route}
-                  className="text-(length:--text-small) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)] hover:text-[color:var(--color-accent)]"
-                >
-                  {summaries.length > 0 ? 'Publish revision' : 'Publish first summary'}
-                </a>
-              ) : null}
-            </header>
-            {summaryHtml ? (
-              <div
-                className="prose prose-sm max-w-prose text-(length:--text-body) font-[var(--font-body)]"
-                dangerouslySetInnerHTML={{ __html: summaryHtml }}
-              />
-            ) : (
-              <p className="text-(length:--text-small) font-[var(--font-body)] text-[color:var(--color-muted)] italic">
-                No summary published yet.
-              </p>
-            )}
-            {summaries.length > 1 ? (
-              <details className="metadata tabular mt-4">
-                <summary className="cursor-pointer">
-                  {summaries.length - 1} prior version{summaries.length > 2 ? 's' : ''}
-                </summary>
-                <ul className="mt-2 space-y-1">
-                  {summaries.slice(1).map((s: SummaryWithAuthor) => (
-                    <li key={s.id}>
-                      v{s.version} · {s.authorDisplayName ?? '[removed]'} ·{' '}
-                      {formatShortDate(s.publishedAt)}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ) : null}
-          </section>
-        ) : null}
+            </section>
+          ) : null}
 
-        {/* Perspectives */}
-        <section className="mt-14">
-          <header className="mb-8 flex items-baseline justify-between border-b border-[color:var(--color-rule)] pb-3">
-            <div className="flex items-baseline gap-3">
-              <span className="eyebrow text-[color:var(--color-ink)]">Perspectives</span>
-              <span className="metadata tabular">· {perspectives.length}</span>
-            </div>
-            {canContribute ? (
-              <a
-                href={`/spaces/${space.space.slug}/issues/${issue.slug}/perspectives/new` as Route}
-                className="text-(length:--text-small) font-[var(--font-display)] font-semibold text-[color:var(--color-ink)] hover:text-[color:var(--color-accent)]"
-              >
-                + Add a perspective
-              </a>
-            ) : null}
-          </header>
-
-          {perspectives.length === 0 ? (
-            <p className="text-(length:--text-small) font-[var(--font-body)] text-[color:var(--color-muted)] italic">
-              No perspectives yet. Each perspective is a first-class contribution, not a comment.
-            </p>
-          ) : (
-            <ol className="space-y-12">
-              {perspectives.map((p) => (
-                <PerspectiveBlock
-                  key={p.id}
-                  perspective={p}
-                  bodyHtml={renderedBodies.get(p.id) ?? ''}
-                  canReply={canContribute && p.parentPerspectiveId === null}
-                  spaceSlug={space.space.slug}
-                  issueSlug={issue.slug}
+          {summaries.length > 0 || hasFacilitation ? (
+            <section className={styles.summaryPanel} aria-labelledby="summary-heading">
+              <header className={styles.sectionHeader}>
+                <div>
+                  <h2 className={styles.sectionTitle} id="summary-heading">
+                    Official summary
+                  </h2>
+                  {summaries[0] ? (
+                    <p className={styles.summaryMeta}>
+                      v{summaries[0].version} · {summaries[0].authorDisplayName ?? '[removed]'} ·{' '}
+                      {formatShortDate(summaries[0].publishedAt)}
+                    </p>
+                  ) : null}
+                </div>
+                {hasFacilitation ? (
+                  <a href={`${issuePath}/summary/new`} className={styles.textLink}>
+                    {summaries.length > 0 ? 'Publish revision' : 'Publish first summary'}
+                    <ArrowRight aria-hidden="true" size={14} />
+                  </a>
+                ) : null}
+              </header>
+              {summaryHtml ? (
+                <div
+                  className={styles.markdown}
+                  dangerouslySetInnerHTML={{ __html: summaryHtml }}
                 />
-              ))}
-            </ol>
-          )}
-        </section>
-      </Folio>
+              ) : (
+                <p className={styles.hint}>No summary published yet.</p>
+              )}
+              {summaries.length > 1 ? (
+                <details className={styles.summaryVersions}>
+                  <summary>
+                    {summaries.length - 1} prior version{summaries.length > 2 ? 's' : ''}
+                  </summary>
+                  <ul>
+                    {summaries.slice(1).map((s: SummaryWithAuthor) => (
+                      <li key={s.id}>
+                        v{s.version} · {s.authorDisplayName ?? '[removed]'} ·{' '}
+                        {formatShortDate(s.publishedAt)}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </section>
+          ) : null}
+
+          <section
+            id="perspectives"
+            className={styles.perspectives}
+            aria-labelledby="perspectives-heading"
+          >
+            <header className={styles.sectionHeader}>
+              <h2 className={styles.sectionTitle} id="perspectives-heading">
+                Perspectives
+              </h2>
+              {canContribute && perspectives.length > 0 && (
+                <a className={styles.textLink} href={perspectivePath}>
+                  <Plus size={15} aria-hidden />
+                  Add a perspective
+                </a>
+              )}
+            </header>
+            {perspectives.length === 0 ? (
+              <div className={styles.empty}>
+                <MessageSquare aria-hidden="true" size={21} />
+                <div>
+                  <p>No perspectives yet.</p>
+                  {canContribute ? (
+                    <a href={perspectivePath} className={styles.textLink}>
+                      Add the first perspective <ArrowRight aria-hidden="true" size={14} />
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <ol className={styles.perspectiveList} role="list">
+                {perspectives.map((p) => (
+                  <PerspectiveBlock
+                    key={p.id}
+                    perspective={p}
+                    posted={posted === p.id && p.authorId === session.value.memberId}
+                    bodyHtml={renderedBodies.get(p.id) ?? ''}
+                    canReply={canContribute && p.parentPerspectiveId === null}
+                    perspectivePath={perspectivePath}
+                    parentHref={
+                      p.parentPerspectiveId && renderedBodies.has(p.parentPerspectiveId)
+                        ? `#perspective-${p.parentPerspectiveId}`
+                        : null
+                    }
+                  />
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
+      </div>
     </main>
+  );
+}
+
+function IssueActionFields({
+  issueId,
+  spaceId,
+  spaceSlug,
+  issueSlug,
+}: {
+  issueId: string;
+  spaceId: string;
+  spaceSlug: string;
+  issueSlug: string;
+}) {
+  return (
+    <>
+      <input type="hidden" name="issueId" value={issueId} />
+      <input type="hidden" name="spaceId" value={spaceId} />
+      <input type="hidden" name="spaceSlug" value={spaceSlug} />
+      <input type="hidden" name="issueSlug" value={issueSlug} />
+    </>
+  );
+}
+
+function QuorumMetric({
+  label,
+  description,
+  count,
+  required,
+}: {
+  label: string;
+  description: string;
+  count: number;
+  required: number;
+}) {
+  return (
+    <div className={styles.metric}>
+      <div className={styles.metricLabel}>
+        <h3>{label}</h3>
+        <span>
+          <strong>{count}</strong> · {required} required
+        </span>
+      </div>
+      <progress
+        aria-label={`${label}: ${count} of ${required} required`}
+        value={required === 0 ? 1 : Math.min(count, required)}
+        max={Math.max(required, 1)}
+      />
+      <p>{description}</p>
+    </div>
   );
 }
 
 function PerspectiveBlock({
   perspective: p,
+  posted,
   bodyHtml,
   canReply,
-  spaceSlug,
-  issueSlug,
+  perspectivePath,
+  parentHref,
 }: {
   perspective: PerspectiveWithAuthor;
+  posted: boolean;
   bodyHtml: string;
   canReply: boolean;
-  spaceSlug: string;
-  issueSlug: string;
+  perspectivePath: string;
+  parentHref: string | null;
 }) {
   const isReply = p.parentPerspectiveId !== null;
+  const lens = getPerspectiveLens(p.taxonomyType);
+  const LensIcon = lens.icon;
+  const initials =
+    p.authorDisplayName
+      ?.trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((name) => Array.from(name)[0])
+      .join('')
+      .toLocaleUpperCase() || '?';
+
   return (
-    <li
-      className={
-        isReply
-          ? 'ml-8 border-l border-[color:var(--color-rule)] pl-6'
-          : 'border-l-2 border-[color:var(--color-ink)] pl-6'
-      }
-    >
-      <header className="mb-3 flex items-baseline justify-between gap-4">
-        <div className="text-(length:--text-small) font-[var(--font-body)] text-[color:var(--color-ink)] italic">
-          {p.authorDisplayName ?? '[removed member]'}
-          <span className="metadata tabular ml-3 text-[color:var(--color-muted)] not-italic">
-            {p.taxonomyType.toUpperCase()}
+    <li className={styles.perspective} id={`perspective-${p.id}`} data-reply={isReply}>
+      {posted && <Posted />}
+      {parentHref ? (
+        <a href={parentHref} className={styles.parentLink}>
+          <Reply aria-hidden="true" size={14} /> Reply to perspective
+        </a>
+      ) : null}
+      <header className={styles.perspectiveHeader}>
+        <div className={styles.author}>
+          <span aria-hidden="true" className={styles.avatar}>
+            {initials}
+          </span>
+          <div>
+            <div className={styles.authorName}>{p.authorDisplayName ?? '[removed member]'}</div>
+            <time dateTime={p.createdAt.toISOString()}>{formatShortDate(p.createdAt)}</time>
+          </div>
+        </div>
+        <div className={styles.badges}>
+          <span className={styles.lens} data-lens={lens.tone}>
+            <LensIcon aria-hidden="true" size={14} />
+            {p.taxonomyType}
           </span>
           {p.fromDirectExperience ? (
-            <span className="metadata tabular ml-2 text-[color:var(--color-accent)] not-italic">
-              · direct experience
-            </span>
+            <span className={styles.experienceBadge}>Direct experience</span>
           ) : null}
         </div>
-        <time className="metadata tabular text-[color:var(--color-muted)]">
-          {p.createdAt.toISOString().slice(0, 10)}
-        </time>
       </header>
-      <div
-        className="prose prose-sm max-w-prose text-(length:--text-body) font-[var(--font-body)]"
-        dangerouslySetInnerHTML={{ __html: bodyHtml }}
-      />
+      <div className={styles.markdown} dangerouslySetInnerHTML={{ __html: bodyHtml }} />
       {canReply ? (
-        <a
-          href={
-            `/spaces/${spaceSlug}/issues/${issueSlug}/perspectives/new?replyTo=${p.id}` as Route
-          }
-          className="metadata mt-3 inline-block underline underline-offset-4 hover:text-[color:var(--color-accent)]"
-        >
+        <a href={`${perspectivePath}?replyTo=${p.id}`} className={styles.replyLink}>
+          <Reply aria-hidden="true" size={15} />
           Reply
         </a>
       ) : null}
     </li>
-  );
-}
-
-function StructuredSection({ title, items }: { title: string; items: string[] }) {
-  if (items.length === 0) return null;
-  return (
-    <section className="mb-10">
-      <h2 className="eyebrow mb-3 text-[color:var(--color-ink)]">{title}</h2>
-      <ul className="space-y-2">
-        {items.map((line, i) => (
-          <li
-            key={i}
-            className="text-(length:--text-body) leading-(--text-body--line-height) font-[var(--font-body)] text-[color:var(--color-ink)]"
-          >
-            <span className="metadata tabular mr-3 text-[color:var(--color-muted)]">
-              {String(i + 1).padStart(2, '0')}
-            </span>
-            {line}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -463,8 +539,10 @@ function parseSections(raw: unknown): {
     const v = (raw as Record<string, unknown>)[key];
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
   };
+  // Older issues store this section as 'framings'.
+  const problemFramings = safe('problemFramings');
   return {
-    problemFramings: safe('problemFramings'),
+    problemFramings: problemFramings.length ? problemFramings : safe('framings'),
     constraints: safe('constraints'),
     stakeholders: safe('stakeholders'),
     knownFacts: safe('knownFacts'),
@@ -511,46 +589,40 @@ function formatProfileValue(key: string, value: unknown): string {
 
 type ProfileDiffRow = { key: string; before: unknown; after: unknown };
 
-function GovernanceChangeDiff({ raw }: { raw: unknown }) {
+function getGovernanceChange(raw: unknown): ProfileDiffRow[] | null {
   if (!raw || typeof raw !== 'object') return null;
   const sections = raw as Record<string, unknown>;
   if (sections.changeType !== 'governance_profile') return null;
 
-  const diff = Array.isArray(sections.diff)
+  return Array.isArray(sections.diff)
     ? (sections.diff as ProfileDiffRow[]).filter(
         (r) => typeof r === 'object' && r !== null && 'key' in r,
       )
     : [];
+}
 
+function GovernanceChangeDiff({ diff }: { diff: ProfileDiffRow[] }) {
   return (
-    <section className="mb-10">
-      <h2 className="eyebrow mb-3 text-[color:var(--color-ink)]">Proposed changes</h2>
+    <section className={styles.briefSection}>
+      <h3>Proposed changes</h3>
       {diff.length === 0 ? (
-        <p className="text-(length:--text-small) font-[var(--font-body)] text-[color:var(--color-muted)] italic">
-          No parameters differ from the current profile.
-        </p>
+        <p className={styles.hint}>No parameters differ from the current profile.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-(length:--text-small) font-[var(--font-body)]">
+        <div className={styles.diffTable}>
+          <table>
             <thead>
-              <tr className="border-b border-[color:var(--color-rule)]">
-                <th className="eyebrow pr-8 pb-2 text-left font-normal">Parameter</th>
-                <th className="eyebrow pr-8 pb-2 text-left font-normal">Current</th>
-                <th className="eyebrow pb-2 text-left font-normal">Proposed</th>
+              <tr>
+                <th scope="col">Parameter</th>
+                <th scope="col">Current</th>
+                <th scope="col">Proposed</th>
               </tr>
             </thead>
             <tbody>
               {diff.map((row) => (
-                <tr key={row.key} className="border-b border-[color:var(--color-rule)]">
-                  <td className="py-3 pr-8 font-medium text-[color:var(--color-ink)]">
-                    {PROFILE_KEY_LABEL[row.key] ?? row.key}
-                  </td>
-                  <td className="metadata tabular py-3 pr-8 text-[color:var(--color-muted)]">
-                    {formatProfileValue(row.key, row.before)}
-                  </td>
-                  <td className="metadata tabular py-3 text-[color:var(--color-accent)]">
-                    {formatProfileValue(row.key, row.after)}
-                  </td>
+                <tr key={row.key}>
+                  <th scope="row">{PROFILE_KEY_LABEL[row.key] ?? row.key}</th>
+                  <td>{formatProfileValue(row.key, row.before)}</td>
+                  <td>{formatProfileValue(row.key, row.after)}</td>
                 </tr>
               ))}
             </tbody>

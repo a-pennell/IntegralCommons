@@ -4,10 +4,11 @@ import { requireSession } from '@/server/auth';
 import { ensureBootstrapIssue, getSpaceBySlugForMember } from '@/server/spaces';
 import { listIssuesForSpace } from '@/server/issues';
 import { listReferendaForSpace } from '@/server/referenda';
-import type { Issue, Referendum } from '@/db/schema';
-import { Citation } from '@/components/ui/citation';
-import { SectionHeader } from '@/components/ui/section-header';
-import { StatusStamp, type Status } from '@/components/ui/status-stamp';
+import { ArrowRight, Plus, UserPlus, Vote, PauseCircle } from 'lucide-react';
+import { IssueList } from '@/components/ui/issue-list';
+import { summarizeIssues } from '@/components/ui/issue-summaries';
+import { CommonsScene } from '@/components/ui/commons-scene';
+import { StatusStamp } from '@/components/ui/status-stamp';
 
 type RouteParams = { spaceSlug: string };
 
@@ -37,8 +38,8 @@ export default async function SpaceDashboardPage({ params }: { params: Promise<R
     listIssuesForSpace({
       spaceId: space.id,
       viewerMemberId: session.value.memberId,
-      statuses: ['open', 'exploring'],
-      limit: 10,
+      statuses: ['open', 'exploring', 'reopened'],
+      limit: 11,
     }),
     listReferendaForSpace(space.id),
   ]);
@@ -51,178 +52,112 @@ export default async function SpaceDashboardPage({ params }: { params: Promise<R
     limit: 100,
   }).then((rows) => rows.length);
 
+  const rows = await summarizeIssues(activeIssues.slice(0, 10));
+  const base = '/spaces/' + space.slug;
+  const targets = {
+    governance_profile_change: 'Governance change',
+    decision_record: 'Decision review',
+    delegation: 'Delegation review',
+  };
   return (
-    <main
-      data-density="standard"
-      className="mx-auto w-full max-w-(--container-folio) px-6 py-10 sm:px-10 sm:py-14"
-    >
-      {/* Dateline header */}
-      <header className="mb-12 flex items-baseline justify-between border-b-2 border-[color:var(--color-ink)] pb-4">
-        <div>
-          <div className="eyebrow">Dashboard</div>
-          <h1 className="mt-2 text-(length:--text-title) leading-(--text-title--line-height) font-[var(--font-display)] font-bold tracking-(--text-title--letter-spacing) text-[color:var(--color-ink)]">
-            {isPreBootstrap ? 'Awaiting bootstrap' : 'In session'}
-          </h1>
-        </div>
-        <div className="metadata tabular text-right">{formatDateline(new Date())}</div>
-      </header>
-
-      {/* Bootstrap call-to-attention, if applicable */}
-      {isPreBootstrap && bootstrapIssueSlug ? (
-        <section className="mb-14">
-          <SectionHeader label="Awaiting your attention" count={1} />
-          <div className="border-l-2 border-[color:var(--color-accent)] pl-5">
-            <div className="metadata tabular mb-2">Bootstrap required</div>
-            <h3 className="text-(length:--text-heading) leading-(--text-heading--line-height) font-[var(--font-display)] font-bold tracking-(--text-heading--letter-spacing) text-[color:var(--color-ink)]">
-              Decide how decisions get made
-            </h3>
-            <p className="mt-2 max-w-prose text-(length:--text-small) leading-(--text-small--line-height) text-[color:var(--color-ink-soft)]">
-              Before this Space can decide other questions, it must first decide its governance —
-              the Bootstrap Issue. It closes via the hardcoded consent meta-method.
-            </p>
-            <a
-              href={`/spaces/${space.slug}/issues/${bootstrapIssueSlug}` as Route}
-              className="mt-3 inline-block text-(length:--text-small) text-[color:var(--color-accent)] underline underline-offset-4"
-            >
-              Open the Bootstrap Issue ▸
+    <main className="ic-content">
+      <header className="ic-hero">
+        <div className="ic-welcome">
+          <div className="ic-dateline">
+            {new Intl.DateTimeFormat('en-US', {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+              year: 'numeric',
+            }).format(new Date())}
+          </div>
+          <h1>{space.name}</h1>
+          <div className="ic-actions">
+            {isPreBootstrap ? null : (
+              <a className="ic-btn ic-primary" href={(base + '/issues/new') as Route}>
+                <Plus size={17} aria-hidden />
+                Open an issue
+              </a>
+            )}
+            <a className="ic-btn ic-secondary" href={(base + '/invite') as Route}>
+              <UserPlus size={16} aria-hidden />
+              Invite a member
             </a>
           </div>
+        </div>
+        <CommonsScene className="ic-view" />
+      </header>
+      {isPreBootstrap && bootstrapIssueSlug ? (
+        <section className="ic-first">
+          <h2>Decide how your group will make decisions</h2>
+          <p>
+            Your group needs to agree on its rules by consent before it can take up other issues.
+          </p>
+          <a className="ic-anchor" href={(base + '/issues/' + bootstrapIssueSlug) as Route}>
+            Review the first issue <ArrowRight size={16} />
+          </a>
         </section>
       ) : null}
-
-      {/* In session — issues currently open or exploring */}
-      <section className="mb-14">
-        <SectionHeader
-          label="In session"
-          count={activeIssues.length}
-          right={
-            activeIssues.length > 0 ? (
-              <a
-                href={`/spaces/${space.slug}/issues` as Route}
-                className="hover:text-[color:var(--color-accent)]"
-              >
-                See all ▸
-              </a>
-            ) : null
-          }
-        />
-        {activeIssues.length === 0 ? (
-          <EmptyLine>No issues are currently open in this Space.</EmptyLine>
-        ) : (
-          <ul className="border-t border-[color:var(--color-rule)]">
-            {activeIssues.map((issue) => (
-              <IssueRow key={issue.id} issue={issue} spaceSlug={space.slug} />
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* Open referenda */}
-      <section className="mb-14">
-        <SectionHeader label="Open referenda" count={openReferenda.length} />
-        {openReferenda.length === 0 ? (
-          <EmptyLine>No referenda are currently open in this Space.</EmptyLine>
-        ) : (
-          <ul className="border-t border-[color:var(--color-rule)]">
-            {openReferenda.map((ref) => (
-              <ReferendumRow key={ref.id} referendum={ref} spaceSlug={space.slug} />
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* Health — vital signs */}
-      <section>
-        <SectionHeader label="Health" />
-        <dl className="grid grid-cols-2 gap-x-10 gap-y-4 sm:grid-cols-3">
-          <Vital label="Active issues" value={activeIssues.length} />
-          <Vital label="Open referenda" value={openReferenda.length} />
-          <Vital
-            label="Stalled"
-            value={stalledCount}
-            tone={stalledCount > 0 ? 'attention' : 'quiet'}
-          />
-        </dl>
-      </section>
+      <div className="ic-columns">
+        <section>
+          <div className="ic-blockhead">
+            <h2>
+              Active issues <span>{activeIssues.length > 10 ? '10+' : activeIssues.length}</span>
+            </h2>
+            <a className="ic-anchor" href={(base + '/issues') as Route}>
+              All issues <ArrowRight size={15} aria-hidden />
+            </a>
+          </div>
+          {rows.length ? (
+            <IssueList rows={rows} spaceSlug={space.slug} />
+          ) : (
+            <div className="ic-empty">
+              <strong>No active issues</strong>
+              <p>
+                {isPreBootstrap
+                  ? 'Agree on your group’s rules to get started.'
+                  : 'Bring a question to the group by opening an issue.'}
+              </p>
+            </div>
+          )}
+        </section>
+        <aside className="ic-agenda" aria-label="Other business">
+          <section>
+            <div className="ic-blockhead">
+              <h2>
+                Open referenda <span>{openReferenda.length}</span>
+              </h2>
+            </div>
+            {openReferenda.length ? (
+              openReferenda.map((r) => (
+                <a className="ic-ballot" key={r.id} href={(base + '/referenda/' + r.id) as Route}>
+                  <StatusStamp status={r.status} />
+                  <strong>{targets[r.targetType]}</strong>
+                  <span className="metadata">REF-{r.id.slice(-5)}</span>
+                </a>
+              ))
+            ) : (
+              <div className="ic-novotes">
+                <Vote size={23} strokeWidth={1.6} aria-hidden />
+                <p>No referenda are open right now.</p>
+              </div>
+            )}
+            <a href={(base + '/referenda') as Route} className="ic-anchor">
+              All referenda <ArrowRight size={15} aria-hidden />
+            </a>
+          </section>
+          {stalledCount > 0 && (
+            <a className="ic-stalled" href={(base + '/issues?status=stalled') as Route}>
+              <PauseCircle size={19} aria-hidden />
+              <span>
+                {stalledCount === 100 ? '100+' : stalledCount} stalled{' '}
+                {stalledCount === 1 ? 'issue' : 'issues'}
+              </span>
+              <ArrowRight size={16} aria-hidden />
+            </a>
+          )}
+        </aside>
+      </div>
     </main>
   );
-}
-
-function IssueRow({ issue, spaceSlug }: { issue: Issue; spaceSlug: string }) {
-  return (
-    <li className="border-b border-[color:var(--color-rule)]">
-      <a
-        href={`/spaces/${spaceSlug}/issues/${issue.slug}` as Route}
-        className="flex items-baseline gap-5 py-3 transition-colors hover:bg-[color:var(--color-paper-soft)]"
-      >
-        <Citation type="ISS" number={shortId(issue.id)} />
-        <span className="flex-1 text-(length:--text-body) leading-tight">{issue.title}</span>
-        <StatusStamp status={issue.status as Status} />
-      </a>
-    </li>
-  );
-}
-
-function ReferendumRow({ referendum, spaceSlug }: { referendum: Referendum; spaceSlug: string }) {
-  return (
-    <li className="border-b border-[color:var(--color-rule)]">
-      <a
-        href={`/spaces/${spaceSlug}/referenda/${referendum.id}` as Route}
-        className="flex items-baseline gap-5 py-3 transition-colors hover:bg-[color:var(--color-paper-soft)]"
-      >
-        <Citation type="REF" number={shortId(referendum.id)} />
-        <span className="flex-1 text-(length:--text-body) leading-tight italic">
-          Targeting {referendum.targetType.replace('_', ' ')}
-        </span>
-        <StatusStamp status={referendum.status as Status} />
-      </a>
-    </li>
-  );
-}
-
-function Vital({
-  label,
-  value,
-  tone = 'quiet',
-}: {
-  label: string;
-  value: number | string;
-  tone?: 'quiet' | 'attention';
-}) {
-  return (
-    <div className="border-l border-[color:var(--color-rule)] pl-4">
-      <dt className="eyebrow">{label}</dt>
-      <dd
-        className={`tabular mt-1 text-(length:--text-heading) font-[var(--font-display)] font-bold ${
-          tone === 'attention'
-            ? 'text-[color:var(--color-accent)]'
-            : 'text-[color:var(--color-ink)]'
-        }`}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function EmptyLine({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="border-t border-[color:var(--color-rule)] py-4 text-(length:--text-small) text-[color:var(--color-muted)] italic">
-      {children}
-    </p>
-  );
-}
-
-function shortId(ulid: string): string {
-  // ULIDs aren't naturally sequential numbers; show last 5 chars in mono as a stable handle.
-  return ulid.slice(-5).toUpperCase();
-}
-
-function formatDateline(d: Date): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(d);
 }

@@ -1,0 +1,894 @@
+.page {
+  --issue-ink: #182e2b;
+  --issue-muted: #52655e;
+  --issue-teal: #12604f;
+  --issue-mint: #e3f2e9;
+  --issue-rule: #dbe3de;
+  --issue-paper: #fff;
+  --issue-radius: 12px;
+  container-type: inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: clamp(26px, 4vw, 52px) clamp(20px, 4vw, 52px) 64px;
+  color: var(--issue-ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.backLink,
+.textLink,
+.parentLink,
+.replyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  color: var(--issue-teal);
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.backLink {
+  min-height: 28px;
+  margin-bottom: 16px;
+  color: var(--issue-muted);
+}
+
+.backLink:hover,
+.textLink:hover,
+.parentLink:hover,
+.replyLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.page svg {
+  flex-shrink: 0;
+}
+
+.heroMeta,
+.tags,
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.heroMeta {
+  gap: 6px 12px;
+  color: var(--issue-muted);
+  font-size: 13px;
+}
+
+.issueId {
+  font-variant-numeric: tabular-nums;
+}
+
+.opened {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--issue-rule);
+}
+
+.heroContent {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 20px 30px;
+  margin-top: 12px;
+}
+
+.heroContent > div {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.title {
+  font-size: clamp(30px, 3.3vw, 36px);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.scope {
+  max-width: 70ch;
+  margin-top: 12px;
+  color: var(--issue-muted);
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+.primaryButton,
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 15px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.primaryButton {
+  color: #fff;
+  background: var(--issue-teal);
+}
+
+.primaryButton:hover {
+  background: #0a4c3e;
+}
+
+.secondaryButton {
+  border-color: var(--issue-rule);
+  color: var(--issue-teal);
+  background: var(--issue-paper);
+}
+
+.secondaryButton:hover {
+  border-color: #a9c6b7;
+  background: #f3f8f5;
+}
+
+.tags {
+  margin-top: 18px;
+}
+
+.tag,
+.lens,
+.experienceBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.tag {
+  border: 1px solid var(--issue-rule);
+  color: var(--issue-muted);
+  background: var(--issue-paper);
+}
+
+.ecologicalTag {
+  border-color: transparent;
+  color: var(--issue-teal);
+  background: var(--issue-mint);
+}
+
+.sectionNav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 22px;
+  margin-top: 20px;
+  padding-block: 6px;
+  border-block: 1px solid var(--issue-rule);
+}
+
+.sectionNav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  gap: 7px;
+  color: var(--issue-teal);
+  font-size: 13px;
+  font-weight: 630;
+}
+
+.sectionNav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.count {
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--issue-mint);
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace {
+  display: grid;
+  align-items: start;
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.stalled {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+  padding: 14px 16px;
+  border: 1px solid #edd9ac;
+  border-radius: var(--issue-radius);
+  color: #714910;
+  background: #fff7e7;
+}
+
+.stalled svg {
+  margin-top: 2px;
+}
+
+.stalled h2 {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.stalled p {
+  margin-top: 3px;
+  font-size: 13px;
+}
+
+.rail,
+.issueContent {
+  min-width: 0;
+}
+
+.rail {
+  display: grid;
+  gap: 14px;
+}
+
+.railPanel,
+.briefPanel,
+.summaryPanel,
+.perspective,
+.empty,
+.composeForm {
+  border: 1px solid var(--issue-rule);
+  border-radius: var(--issue-radius);
+  background: var(--issue-paper);
+}
+
+.railPanel {
+  padding: 16px;
+}
+
+.railPanel form {
+  margin-top: 12px;
+}
+
+.railPanel button {
+  width: 100%;
+}
+
+.railTitle {
+  margin-bottom: 14px;
+  font-size: 15px;
+  font-weight: 670;
+}
+
+.quorumMetrics {
+  display: grid;
+  gap: 14px;
+}
+
+.metricLabel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  font-size: 12px;
+  color: var(--issue-muted);
+}
+
+.metricLabel h3,
+.metricLabel strong {
+  color: var(--issue-ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.metricLabel span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-block: 6px 4px;
+  appearance: none;
+  border: 0;
+  border-radius: 8px;
+  color: var(--issue-teal);
+  background: #eaf0ec;
+}
+
+.metric progress::-webkit-progress-bar {
+  border-radius: 8px;
+  background: #eaf0ec;
+}
+
+.metric progress::-webkit-progress-value {
+  border-radius: 8px;
+  background: var(--issue-teal);
+}
+
+.metric progress::-moz-progress-bar {
+  border-radius: 8px;
+  background: var(--issue-teal);
+}
+
+.metric p,
+.hint,
+.period,
+.summaryMeta,
+.summaryVersions {
+  color: var(--issue-muted);
+  font-size: 13px;
+}
+
+.metric p {
+  font-size: 12px;
+}
+
+.quorumFooter {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--issue-rule);
+}
+
+.quorumStatus {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--issue-muted);
+  font-size: 12px;
+  font-weight: 630;
+}
+
+.quorumStatus[data-met='true'] {
+  color: var(--issue-teal);
+}
+
+.period {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.period svg {
+  margin-top: 2px;
+}
+
+.period span,
+.period time {
+  display: block;
+  font-size: 12px;
+}
+
+.period time {
+  color: var(--issue-ink);
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.railPanel form .hint,
+.railLinks {
+  margin-top: 12px;
+}
+
+.railLinks {
+  display: grid;
+  gap: 8px;
+}
+
+.issueContent {
+  display: grid;
+  gap: 28px;
+}
+
+.brief,
+.perspectives,
+.perspective {
+  scroll-margin-top: 72px;
+}
+
+.sectionTitle {
+  font-size: 21px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.brief > h2,
+.sectionHeader {
+  margin-bottom: 12px;
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.briefSection,
+.summaryPanel,
+.perspective,
+.empty {
+  padding: clamp(15px, 3.2cqi, 23px);
+}
+
+.briefSection + .briefSection {
+  border-top: 1px solid var(--issue-rule);
+}
+
+.briefSection h3 {
+  margin-bottom: 7px;
+  font-size: 14px;
+  font-weight: 680;
+}
+
+.briefSection ul {
+  padding-inline-start: 1.15em;
+  list-style: disc;
+}
+
+.briefSection li + li {
+  margin-top: 4px;
+}
+
+.briefSection li::marker {
+  color: #628777;
+}
+
+.diffTable {
+  overflow-x: auto;
+}
+
+.diffTable table {
+  width: 100%;
+  min-width: 360px;
+  text-align: start;
+  font-size: 13px;
+}
+
+.diffTable th,
+.diffTable td {
+  padding: 8px;
+  text-align: start;
+  vertical-align: top;
+}
+
+.diffTable td,
+.diffTable tbody th {
+  border-top: 1px solid var(--issue-rule);
+}
+
+.diffTable td:last-child {
+  color: var(--issue-teal);
+  background: #f6faf7;
+}
+
+.summaryMeta {
+  margin-top: 4px;
+}
+
+.summaryVersions {
+  margin-top: 15px;
+  padding-top: 12px;
+  border-top: 1px solid var(--issue-rule);
+}
+
+.summaryVersions summary {
+  cursor: pointer;
+}
+
+.summaryVersions ul {
+  margin-top: 7px;
+}
+
+.empty {
+  display: flex;
+  align-items: start;
+  gap: 11px;
+}
+
+.empty svg {
+  color: var(--issue-teal);
+}
+
+.empty a {
+  margin-top: 4px;
+}
+
+.perspectiveList {
+  display: grid;
+  gap: 12px;
+}
+
+.perspective[data-reply='true'] {
+  margin-inline-start: clamp(12px, 4cqi, 28px);
+  border-inline-start: 3px solid #a7c5b7;
+}
+
+.parentLink {
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.perspectiveHeader {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px 14px;
+  margin-bottom: 14px;
+}
+
+.author {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--issue-teal);
+  background: var(--issue-mint);
+  font-size: 12px;
+  font-weight: 680;
+}
+
+.authorName {
+  font-size: 14px;
+  font-weight: 670;
+}
+
+.author time {
+  display: block;
+  color: var(--issue-muted);
+  font-size: 12px;
+}
+
+.badges {
+  gap: 5px;
+}
+
+.lens,
+.lensIcon {
+  color: var(--lens-color, #245745);
+  background: var(--lens-background, #e5f1e9);
+}
+
+.lens {
+  text-transform: capitalize;
+}
+
+.lens[data-lens='rose'],
+.lensIcon[data-lens='rose'] {
+  --lens-color: #783e51;
+  --lens-background: #f8e9ed;
+}
+
+.lens[data-lens='blue'],
+.lensIcon[data-lens='blue'] {
+  --lens-color: #2e5580;
+  --lens-background: #e9f1fa;
+}
+
+.lens[data-lens='amber'],
+.lensIcon[data-lens='amber'] {
+  --lens-color: #794c14;
+  --lens-background: #fff1da;
+}
+
+.lens[data-lens='purple'],
+.lensIcon[data-lens='purple'] {
+  --lens-color: #62427c;
+  --lens-background: #f1eaf8;
+}
+
+.lens[data-lens='slate'],
+.lensIcon[data-lens='slate'] {
+  --lens-color: #455d65;
+  --lens-background: #edf2f4;
+}
+
+.experienceBadge {
+  border: 1px solid var(--issue-rule);
+  color: var(--issue-muted);
+}
+
+.replyLink {
+  min-height: 32px;
+  margin-top: 6px;
+}
+
+.markdown {
+  color: var(--issue-ink);
+  line-height: 1.68;
+}
+
+.markdown > * + * {
+  margin-top: 0.8em;
+}
+
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4,
+.markdown h5,
+.markdown h6 {
+  font-size: 1.05em;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.markdown a {
+  color: var(--issue-teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.markdown ul,
+.markdown ol {
+  padding-inline-start: 1.4em;
+}
+
+.markdown ul {
+  list-style: disc;
+}
+
+.markdown ol {
+  list-style: decimal;
+}
+
+.markdown li + li {
+  margin-top: 0.3em;
+}
+
+.markdown blockquote {
+  padding-inline-start: 0.9em;
+  border-inline-start: 3px solid var(--issue-rule);
+  color: var(--issue-muted);
+}
+
+.markdown code,
+.markdown pre {
+  border-radius: 5px;
+  background: #f2f5f2;
+}
+
+.markdown code {
+  padding: 0.12em 0.25em;
+}
+
+.markdown pre {
+  max-width: 100%;
+  padding: 12px;
+  overflow-x: auto;
+}
+
+.markdown pre code {
+  padding: 0;
+}
+
+.markdown img {
+  max-width: 100%;
+  height: auto;
+}
+
+.compose {
+  max-width: 800px;
+}
+
+.composeIssue {
+  margin-top: 9px;
+  color: var(--issue-muted);
+  font-size: 14px;
+  font-weight: 580;
+}
+
+.composeError {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 12px 15px;
+  border: 1px solid #ebc6c1;
+  border-radius: 8px;
+  color: #8c3231;
+  background: #fdf0ee;
+  font-size: 14px;
+}
+
+.composeError svg {
+  margin-top: 3px;
+}
+
+.composeForm {
+  display: grid;
+  gap: 24px;
+  margin-top: 22px;
+  padding: clamp(16px, 4cqi, 28px);
+}
+
+.composeForm fieldset {
+  min-width: 0;
+}
+
+.fieldTitle {
+  font-size: 15px;
+  font-weight: 680;
+}
+
+.lensChoices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 209px), 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.lensChoice {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 9px;
+  min-height: 56px;
+  padding: 10px;
+  border: 1px solid var(--issue-rule);
+  border-radius: 8px;
+  background: var(--issue-paper);
+  cursor: pointer;
+}
+
+.lensChoice:hover {
+  border-color: #99bbaa;
+}
+
+.lensChoice:has(input:checked) {
+  border-color: var(--issue-teal);
+  background: #f2f8f4;
+}
+
+.lensIcon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.lensChoice .lensName {
+  display: block;
+  font-size: 14px;
+  font-weight: 670;
+  text-transform: capitalize;
+}
+
+.lensChoice .hint {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.lensChoice input,
+.experienceChoice input {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  accent-color: var(--issue-teal);
+}
+
+.bodyField {
+  display: grid;
+  gap: 6px;
+}
+
+.bodyField textarea {
+  width: 100%;
+  min-height: 170px;
+  padding: 11px 13px;
+  resize: vertical;
+  border: 1px solid #b5c4bc;
+  border-radius: 8px;
+  background: var(--issue-paper);
+  color: var(--issue-ink);
+  font: inherit;
+}
+
+.experienceChoice {
+  display: flex;
+  align-items: start;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.experienceChoice strong,
+.experienceChoice .hint {
+  display: block;
+}
+
+.experienceChoice strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--issue-rule);
+}
+
+@container (min-width: 720px) {
+  .workspace:has(.rail) {
+    grid-template-columns: minmax(0, 1fr) minmax(234px, 30%);
+    column-gap: 28px;
+  }
+
+  .workspace:has(.rail) .issueContent {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .rail {
+    grid-column: 2;
+  }
+}
+
+@container (min-width: 480px) and (max-width: 719px) {
+  .quorumMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+  }
+}
+
+@container (max-width:719px) {
+  .issueContent {
+    display: contents;
+  }
+  .brief {
+    order: -1;
+  }
+  .bodyField textarea {
+    font-size: 16px;
+  }
+}
+.posted {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 14px;
+  color: var(--issue-teal);
+  font-weight: 600;
+  font-size: 14px;
+}
+.perspective:has(.posted) {
+  border-color: var(--issue-teal);
+  box-shadow: 0 0 0 3px var(--issue-mint);
+}
