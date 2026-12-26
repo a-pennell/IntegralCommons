@@ -55,10 +55,22 @@ async function seedSpaceWithFacilitator(name: string) {
   });
   if (!issueRes.ok) throw new Error('createIssue failed');
 
-  // Pre-fill the QuorumState so awareness is already satisfied.
+  // Another member contributes, awareness is met and deliberation has ended.
+  const { submitPerspective } = await import('@/server/perspectives/submit');
+  const perspective = await submitPerspective({
+    issueId: issueRes.value.issueId,
+    authorMemberId: founderId,
+    bodyMarkdown: 'This fits what we agreed last year.',
+    taxonomyType: 'values',
+  });
+  if (!perspective.ok) throw new Error('perspective failed');
   await db
     .update(quorumStates)
-    .set({ awarenessCount: 2, awarenessRequired: 1 })
+    .set({
+      awarenessCount: 2,
+      awarenessRequired: 1,
+      deliberationPeriodEndsAt: new Date(Date.now() - 1000),
+    })
     .where(eq(quorumStates.issueId, issueRes.value.issueId));
 
   const grantRes = await grantDelegation({

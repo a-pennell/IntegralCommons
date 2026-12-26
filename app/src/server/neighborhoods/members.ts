@@ -29,12 +29,20 @@ export async function listMembersForNeighborhood(
   }));
 }
 
-export async function setMembershipRole(
-  membershipId: string,
-  role: 'member' | 'steward',
-): Promise<void> {
+/** Set a member's role. Scoped to one neighborhood; a mismatched id changes nothing. */
+export async function setMembershipRole(args: {
+  readonly neighborhoodId: string;
+  readonly membershipId: string;
+  readonly role: 'member' | 'steward';
+}): Promise<void> {
   await db
     .update(neighborhoodMemberships)
-    .set({ role, updatedAt: new Date() })
-    .where(eq(neighborhoodMemberships.id, membershipId));
+    .set({ role: args.role, updatedAt: new Date() })
+    .where(
+      and(
+        eq(neighborhoodMemberships.id, args.membershipId),
+        eq(neighborhoodMemberships.neighborhoodId, args.neighborhoodId),
+        isNull(neighborhoodMemberships.leftAt),
+      ),
+    );
 }

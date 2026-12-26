@@ -86,9 +86,10 @@ export async function closeReferendumAction(formData: FormData): Promise<void> {
   });
   if (!parsed.success) redirect('/spaces');
 
-  await closeReferendum({
+  const result = await closeReferendum({
     referendumId: parsed.data.referendumId,
     actorMemberId: session.value.memberId,
   });
-  redirect(backTo(parsed.data.spaceSlug, parsed.data.referendumId));
+  const back = backTo(parsed.data.spaceSlug, parsed.data.referendumId);
+  redirect(result.ok ? back : `${back}?error=cannot_close`);
 }

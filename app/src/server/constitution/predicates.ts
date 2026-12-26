@@ -185,6 +185,21 @@ export function cr010VoteBeforeDeliberation(args: {
   return null;
 }
 
+export function cr010DecideBeforeDeliberation(args: {
+  readonly deliberationEndsAt: Date | null;
+}): Violation | null {
+  if (!args.deliberationEndsAt) {
+    return violation('CR-010', 'Issue cannot be decided: deliberation has not started.');
+  }
+  if (args.deliberationEndsAt.getTime() > Date.now()) {
+    return violation(
+      'CR-010',
+      `Issue cannot be decided before its deliberation period ends (${args.deliberationEndsAt.toISOString()}).`,
+    );
+  }
+  return null;
+}
+
 // ─── CR-011: Participation integrity ──────────────────────────────────────
 
 export function cr011DecideWithoutAwareness(args: {
@@ -195,6 +210,29 @@ export function cr011DecideWithoutAwareness(args: {
     return violation(
       'CR-011',
       `Issue cannot be decided: awareness quorum not met (${args.awarenessCount}/${args.awarenessRequired}).`,
+    );
+  }
+  return null;
+}
+
+export function cr011DecideWithoutParticipation(args: {
+  readonly participationCount: number;
+  readonly participationRequired: number;
+  readonly activeMemberCount: number;
+  readonly othersParticipated: boolean;
+}): Violation | null {
+  if (args.participationCount < args.participationRequired) {
+    return violation(
+      'CR-011',
+      `Issue cannot be decided: participation quorum not met (${args.participationCount}/${args.participationRequired}).`,
+    );
+  }
+  // The percentage quorum rounds to one person in a small Space, which the
+  // facilitator could satisfy alone.
+  if (args.activeMemberCount > 1 && !args.othersParticipated) {
+    return violation(
+      'CR-011',
+      'Issue cannot be decided: no member other than the facilitator has added a perspective.',
     );
   }
   return null;

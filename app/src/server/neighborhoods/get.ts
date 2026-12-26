@@ -62,6 +62,7 @@ export async function getNeighborhoodBySlug(slug: string): Promise<Neighborhood 
   return rows[0] ?? null;
 }
 
+/** Find a neighborhood by slug, for current members only (not those who have left). */
 export async function getNeighborhoodBySlugForMember(
   slug: string,
   memberId: string,
@@ -74,6 +75,7 @@ export async function getNeighborhoodBySlugForMember(
       and(
         eq(neighborhoodMemberships.neighborhoodId, neighborhoods.id),
         eq(neighborhoodMemberships.memberId, memberId),
+        isNull(neighborhoodMemberships.leftAt),
       ),
     )
     .where(eq(neighborhoods.slug, slug))

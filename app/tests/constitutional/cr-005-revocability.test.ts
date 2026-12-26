@@ -11,7 +11,7 @@ import { startTestDb, stopTestDb, type TestDatabase } from '../helpers/test-db';
  * schema enforces this STRUCTURALLY — there is no `irrevocable` column.
  * This test suite asserts:
  *
- *   1. `revoke` flips the active delegation to revoked.
+ *   1. `revoke` by the holder flips the active delegation to revoked.
  *   2. A second call is a no-op (idempotent).
  *   3. There is no column named `irrevocable` on `delegations`.
  *   4. The membership active-index respects expiry AND revocation.
@@ -70,14 +70,20 @@ async function seedDelegation(name: string) {
   });
   if (!g.ok) throw new Error('grant failed');
 
-  return { delegationId: g.value.delegationId, issueId: issue.value.issueId, spaceId, founderId };
+  return {
+    delegationId: g.value.delegationId,
+    issueId: issue.value.issueId,
+    spaceId,
+    founderId,
+    granteeId,
+  };
 }
 
 describe('CR-005 — revocability', () => {
   it('revoke flips revoked_at from null to now()', async () => {
     const { db } = testDb;
     const { revokeDelegation } = await import('@/server/delegations/revoke');
-    const { delegationId, founderId } = await seedDelegation('cr005-a');
+    const { delegationId, granteeId } = await seedDelegation('cr005-a');
 
     const before = await db
       .select({ revokedAt: delegations.revokedAt })
@@ -88,7 +94,7 @@ describe('CR-005 — revocability', () => {
 
     const r = await revokeDelegation({
       delegationId,
-      actorMemberId: founderId,
+      actorMemberId: granteeId,
     });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
@@ -104,21 +110,29 @@ describe('CR-005 — revocability', () => {
 
   it('second revoke is a no-op (idempotent)', async () => {
     const { revokeDelegation } = await import('@/server/delegations/revoke');
-    const { delegationId, founderId } = await seedDelegation('cr005-b');
+    const { delegationId, granteeId } = await seedDelegation('cr005-b');
 
     const first = await revokeDelegation({
       delegationId,
-      actorMemberId: founderId,
+      actorMemberId: granteeId,
     });
     expect(first.ok && !first.value.alreadyRevoked).toBe(true);
 
     const second = await revokeDelegation({
       delegationId,
-      actorMemberId: founderId,
+      actorMemberId: granteeId,
     });
     expect(second.ok).toBe(true);
     if (!second.ok) return;
     expect(second.value.alreadyRevoked).toBe(true);
+  });
+
+  it('no other member can revoke unilaterally — that takes a referendum', async () => {
+    const { revokeDelegation } = await import('@/server/delegations/revoke');
+    const { delegationId, founderId } = await seedDelegation('cr005-e');
+
+    const r = await revokeDelegation({ delegationId, actorMemberId: founderId });
+    expect(!r.ok && r.error.kind).toBe('NotAuthorized');
   });
 
   it('structural: there is NO `irrevocable` column on delegations', async () => {
@@ -133,7 +147,7 @@ describe('CR-005 — revocability', () => {
   it('findActiveDelegations excludes revoked rows', async () => {
     const { revokeDelegation } = await import('@/server/delegations/revoke');
     const { findActiveDelegations } = await import('@/server/delegations/holder-for');
-    const { delegationId, issueId, spaceId, founderId } = await seedDelegation('cr005-d');
+    const { delegationId, issueId, spaceId, granteeId } = await seedDelegation('cr005-d');
 
     const before = await findActiveDelegations({
       spaceId,
@@ -144,7 +158,7 @@ describe('CR-005 — revocability', () => {
 
     await revokeDelegation({
       delegationId,
-      actorMemberId: founderId,
+      actorMemberId: granteeId,
     });
 
     const after = await findActiveDelegations({

@@ -3,14 +3,22 @@ import { requireSession } from '@/server/auth';
 import { listDelegationsForSpace } from '@/server/delegations';
 import { getSpaceBySlugForMember } from '@/server/spaces';
 import { Button } from '@/components/ui/button';
+import { Note } from '@/components/ui/note';
 import { SectionHeader } from '@/components/ui/section-header';
 import { revokeDelegationAction } from './action';
 
 type RouteParams = { spaceSlug: string };
 
-export default async function DelegationsPage({ params }: { params: Promise<RouteParams> }) {
+export default async function DelegationsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<RouteParams>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   const session = await requireSession();
   const { spaceSlug } = await params;
+  const { error } = await searchParams;
   if (!session.ok) {
     redirect(`/login?next=${encodeURIComponent(`/spaces/${spaceSlug}/delegations`)}`);
   }
@@ -37,8 +45,21 @@ export default async function DelegationsPage({ params }: { params: Promise<Rout
 
       <p className="mb-12 max-w-prose text-(length:--text-lede) leading-(--text-lede--line-height) font-[var(--font-body)] text-[color:var(--color-ink-soft)] italic">
         Active capabilities held by members on specific issues or space-wide. Every delegation is
-        revocable. To grant a new one, open an issue and drive it to a Decision Record.
+        revocable: holders can step down, and the group can revoke by{' '}
+        <a href={`/spaces/${space.space.slug}/referenda/new`} className="underline">
+          referendum
+        </a>
+        . To grant a new one, open an issue and drive it to a Decision Record.
       </p>
+
+      {error ? (
+        <div className="mb-8">
+          <Note tone="error">
+            Only the member who holds a delegation can step down from it. To revoke someone
+            else&apos;s, open a referendum.
+          </Note>
+        </div>
+      ) : null}
 
       <section>
         <SectionHeader label="Active" count={activeDelegations.length} />
@@ -85,17 +106,19 @@ export default async function DelegationsPage({ params }: { params: Promise<Rout
                     </div>
                   </div>
                 </div>
-                <form action={revokeDelegationAction}>
-                  <input type="hidden" name="delegationId" value={d.id} />
-                  <input type="hidden" name="spaceSlug" value={space.space.slug} />
-                  <Button
-                    type="submit"
-                    variant="secondary"
-                    className="px-4 py-2 text-(length:--text-small)"
-                  >
-                    Revoke
-                  </Button>
-                </form>
+                {d.granteeMemberId === session.value.memberId ? (
+                  <form action={revokeDelegationAction}>
+                    <input type="hidden" name="delegationId" value={d.id} />
+                    <input type="hidden" name="spaceSlug" value={space.space.slug} />
+                    <Button
+                      type="submit"
+                      variant="secondary"
+                      className="px-4 py-2 text-(length:--text-small)"
+                    >
+                      Step down
+                    </Button>
+                  </form>
+                ) : null}
               </li>
             ))}
           </ul>

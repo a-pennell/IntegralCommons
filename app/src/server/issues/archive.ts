@@ -1,6 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db, transaction } from '@/db';
-import { issues } from '@/db/schema';
+import { issues, memberships } from '@/db/schema';
 import type { AppError } from '@/lib/errors';
 import { errors } from '@/lib/errors';
 import type { Result } from '@/lib/result';
@@ -20,6 +20,26 @@ export async function archiveIssue(input: {
   const rows = await db.select().from(issues).where(eq(issues.id, input.issueId)).limit(1);
   const issue = rows[0];
   if (!issue) return err(errors.notFound('issue'));
+
+  const membership = await db
+    .select({ id: memberships.id })
+    .from(memberships)
+    .where(
+      and(
+        eq(memberships.spaceId, issue.spaceId),
+        eq(memberships.memberId, input.actorMemberId),
+        eq(memberships.status, 'active'),
+      ),
+    )
+    .limit(1);
+  if (!membership[0]) {
+    return err(
+      errors.notAuthorized(
+        'an active Membership in this Space',
+        'Only active members may change an Issue.',
+      ),
+    );
+  }
 
   if (issue.status === 'archived') return ok(undefined);
 

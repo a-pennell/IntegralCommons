@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { db } from '@/db';
 import { stewardshipEntries, neighborhoodMemberships } from '@/db/schema';
 import type { StewardshipEntry } from '@/db/schema';
@@ -34,6 +34,7 @@ export async function writeStdEntry(
       and(
         eq(neighborhoodMemberships.neighborhoodId, input.neighborhoodId),
         eq(neighborhoodMemberships.memberId, input.actorMemberId),
+        isNull(neighborhoodMemberships.leftAt),
       ),
     )
     .limit(1);

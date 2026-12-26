@@ -20,10 +20,11 @@ export async function revokeDelegationAction(formData: FormData): Promise<void> 
   });
   if (!parsed.success) redirect('/spaces');
 
-  await revokeDelegation({
+  const result = await revokeDelegation({
     delegationId: parsed.data.delegationId,
     actorMemberId: session.value.memberId,
   });
 
-  redirect(`/spaces/${parsed.data.spaceSlug}/delegations`);
+  const back = `/spaces/${parsed.data.spaceSlug}/delegations`;
+  redirect(result.ok ? back : `${back}?error=not_holder`);
 }

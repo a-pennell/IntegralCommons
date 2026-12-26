@@ -11,14 +11,16 @@ import { writeTimelineEvent } from '@/server/civic-memory';
  * Revoke a Delegation. Idempotent — calling revoke on an already-revoked
  * delegation returns `ok` without mutating or writing a second event.
  *
- * CR-005: every delegation is revocable. There is no `irrevocable` column
- * to bypass; this function is the sole revocation path.
+ * CR-005: every delegation is revocable. There are two paths:
+ *   - the holder steps down (this function);
+ *   - the group revokes it by referendum (`referenda/close.ts`).
+ * No one else may revoke unilaterally: that would let a single member remove
+ * the facilitator and volunteer in their place.
  */
 
 export type RevokeDelegationInput = {
   readonly delegationId: string;
   readonly actorMemberId: string;
-  readonly revokedByReferendumId?: string;
 };
 
 export async function revokeDelegation(
@@ -32,6 +34,15 @@ export async function revokeDelegation(
   const existing = rows[0];
   if (!existing) return err(errors.notFound('delegation'));
 
+  if (existing.granteeMemberId !== input.actorMemberId) {
+    return err(
+      errors.notAuthorized(
+        'this delegation, or a referendum revoking it',
+        'Only the holder can step down. Other members can open a referendum.',
+      ),
+    );
+  }
+
   if (existing.revokedAt !== null) {
     return ok({ alreadyRevoked: true });
   }
@@ -40,11 +51,10 @@ export async function revokeDelegation(
     await tx.query(
       `UPDATE delegations
           SET revoked_at = now(),
-              revoked_by_referendum_id = $1,
               updated_at = now()
-        WHERE id = $2
+        WHERE id = $1
           AND revoked_at IS NULL`,
-      [input.revokedByReferendumId ?? null, input.delegationId],
+      [input.delegationId],
     );
 
     if (existing.issueId) {
@@ -56,9 +66,6 @@ export async function revokeDelegation(
           delegationId: input.delegationId,
           granteeMemberId: existing.granteeMemberId,
           capability: existing.capability,
-          ...(input.revokedByReferendumId !== undefined && {
-            revokedByReferendumId: input.revokedByReferendumId,
-          }),
         },
       });
     }

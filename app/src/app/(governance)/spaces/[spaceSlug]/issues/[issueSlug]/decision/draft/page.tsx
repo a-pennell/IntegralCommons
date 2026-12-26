@@ -43,7 +43,10 @@ export default async function DecisionDraftPage({
     memberId: session.value.memberId,
     capability: 'facilitation',
   });
-  const isBootstrap = issue.isBootstrap && space.space.bootstrapCompletedAt === null;
+  const isBootstrap =
+    issue.isBootstrap &&
+    space.space.bootstrapCompletedAt === null &&
+    issue.createdByMemberId === session.value.memberId;
   const canDraft = holds || isBootstrap;
 
   const { error } = await searchParams;
@@ -195,6 +198,10 @@ function describeError(kind: string): string {
       return 'Finalization is paused because the draft is marked BLOCKED.';
     case 'awareness':
       return 'Awareness quorum is not met — the issue cannot be decided yet.';
+    case 'deliberation':
+      return 'The deliberation period has not ended — the issue cannot be decided yet.';
+    case 'participation':
+      return 'Not enough members have added a perspective yet. At least one must come from someone other than the facilitator.';
     case 'not_found':
       return 'The Decision Record ID was not found.';
     case 'already_finalized':

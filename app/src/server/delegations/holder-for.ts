@@ -1,6 +1,6 @@
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { delegations } from '@/db/schema';
+import { delegations, issues, memberships } from '@/db/schema';
 import type { Delegation } from '@/db/schema';
 
 /**
@@ -62,6 +62,11 @@ export async function findActiveDelegations(args: {
 /**
  * True iff `memberId` currently holds `capability` for `issueId` in the given
  * Space — either per-Issue or space-wide.
+ *
+ * Callers often take `spaceId` and `issueId` from a form, so the pair is not
+ * trusted: the Issue must belong to the Space, or a space-wide delegation in
+ * one Space would authorize actions on another Space's Issues. The holder must
+ * also still be an active member.
  */
 export async function memberHoldsCapability(args: {
   readonly spaceId: string;
@@ -69,6 +74,21 @@ export async function memberHoldsCapability(args: {
   readonly memberId: string;
   readonly capability: Capability;
 }): Promise<boolean> {
+  const scoped = await db
+    .select({ id: issues.id })
+    .from(issues)
+    .innerJoin(
+      memberships,
+      and(
+        eq(memberships.spaceId, issues.spaceId),
+        eq(memberships.memberId, args.memberId),
+        eq(memberships.status, 'active'),
+      ),
+    )
+    .where(and(eq(issues.id, args.issueId), eq(issues.spaceId, args.spaceId)))
+    .limit(1);
+  if (!scoped[0]) return false;
+
   const active = await findActiveDelegations({
     spaceId: args.spaceId,
     issueId: args.issueId,

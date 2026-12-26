@@ -97,10 +97,14 @@ export async function finalizeAction(formData: FormData): Promise<void> {
             : e.kind === 'Conflict' && e.reason.includes('finalized')
               ? 'already_finalized'
               : e.kind === 'ConstitutionalViolation' && e.cr === 'CR-011'
-                ? 'awareness'
-                : e.kind === 'NotFound'
-                  ? 'not_found'
-                  : 'error';
+                ? e.explanation.includes('awareness')
+                  ? 'awareness'
+                  : 'participation'
+                : e.kind === 'ConstitutionalViolation' && e.cr === 'CR-010'
+                  ? 'deliberation'
+                  : e.kind === 'NotFound'
+                    ? 'not_found'
+                    : 'error';
     redirect(`${back}?error=${kind}`);
   }
 

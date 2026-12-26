@@ -1,11 +1,23 @@
-import { eq } from 'drizzle-orm';
+import { and, count, countDistinct, eq, isNull, ne } from 'drizzle-orm';
 import { db, transaction } from '@/db';
-import { decisionRecords, issues, quorumStates, spaces } from '@/db/schema';
+import {
+  decisionRecords,
+  issues,
+  members,
+  memberships,
+  perspectives,
+  quorumStates,
+  spaces,
+} from '@/db/schema';
 import type { AppError } from '@/lib/errors';
 import { errors } from '@/lib/errors';
 import type { Result } from '@/lib/result';
 import { err, ok } from '@/lib/result';
 import { writeTimelineEvent } from '@/server/civic-memory';
+import {
+  cr010DecideBeforeDeliberation,
+  cr011DecideWithoutParticipation,
+} from '@/server/constitution';
 import { memberHoldsCapability } from '@/server/delegations';
 import { ConsentMethod } from './consent-method.ts';
 import type { DecisionMethod } from './method.ts';
@@ -62,7 +74,13 @@ export async function finalizeDecisionRecord(
 
   // Facilitator gate (waived for bootstrap meta-method finalization).
   const isBootstrap = issue.isBootstrap && space.bootstrapCompletedAt === null;
-  if (!isBootstrap) {
+  if (isBootstrap) {
+    if (issue.createdByMemberId !== input.finalizerMemberId) {
+      return err(
+        errors.notAuthorized('the founder role', 'Only the founder may finalize Bootstrap.'),
+      );
+    }
+  } else {
     const holds = await memberHoldsCapability({
       spaceId: issue.spaceId,
       issueId: issue.id,
@@ -108,6 +126,45 @@ export async function finalizeDecisionRecord(
     },
   });
   if (!gate.ok) return gate;
+
+  // Deliberation gates — these hold for every decision method. Bootstrap is
+  // exempt: the founder is usually the only member at that point (CR-004).
+  if (!isBootstrap) {
+    const cr010 = cr010DecideBeforeDeliberation({
+      deliberationEndsAt: quorum?.deliberationPeriodEndsAt ?? null,
+    });
+    if (cr010) return err(errors.constitutional(cr010.cr, cr010.explanation));
+
+    const [active, others] = await Promise.all([
+      db
+        .select({ n: count() })
+        .from(memberships)
+        .innerJoin(members, eq(members.id, memberships.memberId))
+        .where(
+          and(
+            eq(memberships.spaceId, issue.spaceId),
+            eq(memberships.status, 'active'),
+            isNull(members.deletedAt),
+          ),
+        ),
+      db
+        .select({ n: countDistinct(perspectives.authorId) })
+        .from(perspectives)
+        .where(
+          and(
+            eq(perspectives.issueId, issue.id),
+            ne(perspectives.authorId, input.finalizerMemberId),
+          ),
+        ),
+    ]);
+    const cr011 = cr011DecideWithoutParticipation({
+      participationCount: quorum?.participationCount ?? 0,
+      participationRequired: quorum?.participationRequired ?? 1,
+      activeMemberCount: active[0]?.n ?? 0,
+      othersParticipated: (others[0]?.n ?? 0) > 0,
+    });
+    if (cr011) return err(errors.constitutional(cr011.cr, cr011.explanation));
+  }
 
   return transaction(async (tx) => {
     const now = new Date();

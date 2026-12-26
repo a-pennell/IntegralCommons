@@ -27,10 +27,15 @@ export async function joinNeighborhood(args: {
     if (!existing[0].leftAt) {
       return err(errors.conflict('membership', 'Already a member of this neighborhood.'));
     }
-    // Rejoin by clearing leftAt.
+    // Rejoin by clearing leftAt. The role resets: stewardship does not survive leaving.
     await db
       .update(neighborhoodMemberships)
-      .set({ leftAt: null, isAnonymous: args.isAnonymous ?? false, updatedAt: new Date() })
+      .set({
+        leftAt: null,
+        role: args.isAnonymous ? 'anonymous' : 'member',
+        isAnonymous: args.isAnonymous ?? false,
+        updatedAt: new Date(),
+      })
       .where(eq(neighborhoodMemberships.id, existing[0].id));
     return ok({ membershipId: existing[0].id });
   }
