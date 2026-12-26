@@ -11,6 +11,7 @@
 export { buildOwnDataBundle, type OwnDataExportInput, type OwnDataBundle } from './own-data.ts';
 export {
   buildSpaceWideBundle,
+  SPACE_EXPORT_SECTIONS,
   type SpaceWideExportInput,
   type SpaceWideBundle,
 } from './space-wide.ts';

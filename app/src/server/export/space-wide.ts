@@ -23,12 +23,16 @@ import { err, ok } from '@/lib/result';
  * Space-wide export — gated by Issue-driven authorization (FR-051, CR-003).
  *
  * The caller passes the ID of a finalized Decision Record that explicitly
- * authorized the export. The service verifies the DR is finalized and not
- * superseded, then assembles the full dataset.
+ * authorized the export. The service verifies that the DR is finalized, is the
+ * current decision on an export Issue (`changeType: 'space_export'`), and that
+ * the Issue belongs to this Space. Then it assembles the full dataset.
  *
  * CR-003 (Forkability) requires this export be complete: a fresh import from
  * the bundle must produce an identical governance state.
  */
+
+/** `issues.structured_sections` value that marks an Issue as authorizing an export. */
+export const SPACE_EXPORT_SECTIONS = { changeType: 'space_export' } as const;
 
 export type SpaceWideExportInput = {
   readonly spaceId: string;
@@ -56,20 +60,22 @@ export type SpaceWideBundle = {
 export async function buildSpaceWideBundle(
   input: SpaceWideExportInput,
 ): Promise<Result<SpaceWideBundle, AppError>> {
-  // Verify the authorizing DR exists, is finalized, and is not superseded.
+  // Verify the authorizing DR exists in this Space.
   const drRows = await db
-    .select()
+    .select({ dr: decisionRecords, issue: issues })
     .from(decisionRecords)
+    .innerJoin(issues, eq(issues.id, decisionRecords.issueId))
     .where(
       and(
         eq(decisionRecords.id, input.authorizingDecisionRecordId),
-        eq(decisionRecords.issueId, decisionRecords.issueId), // always true — self-check for type inference
+        eq(issues.spaceId, input.spaceId),
       ),
     )
     .limit(1);
 
-  const authDr = drRows[0];
-  if (!authDr) {
+  const authDr = drRows[0]?.dr;
+  const authIssue = drRows[0]?.issue;
+  if (!authDr || !authIssue) {
     return err(errors.notFound('decision_record'));
   }
   if (!authDr.finalizedAt) {
@@ -81,7 +87,27 @@ export async function buildSpaceWideBundle(
     );
   }
 
-  // Check the DR hasn't been superseded.
+  const sections = authIssue.structuredSections as { changeType?: unknown } | null;
+  if (sections?.changeType !== SPACE_EXPORT_SECTIONS.changeType) {
+    return err(
+      errors.notAuthorized(
+        'a Decision Record on an export Issue',
+        'That decision was not about exporting this Space.',
+      ),
+    );
+  }
+
+  // The DR must be the Issue's standing decision: not reopened...
+  if (authIssue.status !== 'decided' || authIssue.currentDecisionRecordId !== authDr.id) {
+    return err(
+      errors.notAuthorized(
+        'a current Decision Record granting export',
+        'The export Issue has been reopened or decided differently.',
+      ),
+    );
+  }
+
+  // ...and not superseded.
   const supersededBy = await db
     .select({ id: decisionRecords.id })
     .from(decisionRecords)

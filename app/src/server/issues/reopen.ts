@@ -1,11 +1,12 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db, transaction } from '@/db';
-import { issues, memberships } from '@/db/schema';
+import { issues, memberships, spaces } from '@/db/schema';
 import type { AppError } from '@/lib/errors';
 import { errors } from '@/lib/errors';
 import type { Result } from '@/lib/result';
 import { err, ok } from '@/lib/result';
 import { writeTimelineEvent } from '@/server/civic-memory';
+import { resolveGovernanceProfile } from '@/server/governance-config';
 
 /**
  * Reopen a decided Issue.
@@ -51,11 +52,29 @@ export async function reopenIssue(input: ReopenIssueInput): Promise<Result<void,
   const mship = await db
     .select({ id: memberships.id })
     .from(memberships)
-    .where(eq(memberships.spaceId, issue.spaceId))
+    .where(
+      and(
+        eq(memberships.spaceId, issue.spaceId),
+        eq(memberships.memberId, input.actorMemberId),
+        eq(memberships.status, 'active'),
+      ),
+    )
     .limit(1);
   if (!mship[0]) {
-    return err(errors.notFound('membership'));
+    return err(
+      errors.notAuthorized(
+        'an active Membership in this Space',
+        'Only active members may reopen an Issue.',
+      ),
+    );
   }
+
+  const space = await db
+    .select({ profile: spaces.governanceProfile })
+    .from(spaces)
+    .where(eq(spaces.id, issue.spaceId))
+    .limit(1);
+  const { deliberationHours } = resolveGovernanceProfile(space[0]?.profile).quorum;
 
   return transaction(async (tx) => {
     await tx.query(
@@ -65,6 +84,17 @@ export async function reopenIssue(input: ReopenIssueInput): Promise<Result<void,
               updated_at = now()
         WHERE id = $2`,
       [reason, input.issueId],
+    );
+
+    // Reopening starts a fresh deliberation period (CR-010); otherwise the
+    // elapsed one would allow an immediate new decision.
+    await tx.query(
+      `UPDATE quorum_states
+          SET deliberation_period_ends_at = now() + make_interval(hours => $1),
+              extension_period_ends_at = NULL,
+              updated_at = now()
+        WHERE issue_id = $2`,
+      [Math.ceil(deliberationHours), input.issueId],
     );
 
     await writeTimelineEvent(tx, {

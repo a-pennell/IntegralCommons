@@ -10,6 +10,9 @@ test-results/
 playwright-report/
 coverage/
 
+# local export bundles
+.data/
+
 # env
 .env
 .env.local

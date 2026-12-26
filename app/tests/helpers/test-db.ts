@@ -1,14 +1,14 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Pool } from 'pg';
 import * as schema from '@/db/schema';
 import { getPool } from '@/db';
 
 /**
  * Per-test-file Postgres container. Testcontainers spins up a fresh
- * postgres:16-alpine, applies the initial migration, and yields a Drizzle
+ * postgres:16-alpine, applies all migrations, and yields a Drizzle
  * client. Each file gets an isolated container — slower than sharing, but
  * eliminates cross-file state bleed in CI.
  *
@@ -21,7 +21,7 @@ export type TestDatabase = {
   readonly container: StartedPostgreSqlContainer;
 };
 
-const MIGRATIONS_DIR = join(import.meta.dirname, '..', '..', 'drizzle', 'migrations');
+export const MIGRATIONS_DIR = join(import.meta.dirname, '..', '..', 'drizzle', 'migrations');
 
 export async function startTestDb(): Promise<TestDatabase> {
   const container = await new PostgreSqlContainer('postgres:16-alpine')
@@ -33,19 +33,8 @@ export async function startTestDb(): Promise<TestDatabase> {
   const pool = new Pool({ connectionString: container.getConnectionUri(), max: 5 });
   const db = drizzle(pool, { schema });
 
-  // Apply all migrations in order. Drizzle emits `--> statement-breakpoint` between
-  // statements; pg can execute the whole blob since each stmt is ;-terminated.
-  const strip = (sql: string) => sql.replace(/-->\s*statement-breakpoint/g, '');
-  for (const file of [
-    '0000_deep_martin_li.sql',
-    '0001_hard_spyke.sql',
-    '0002_post_migration_setup.sql',
-    '0003_neighborhood_boundary.sql',
-    '0004_ecological_scope_flag.sql',
-    '0005_ecological_note_entry_type.sql',
-  ]) {
-    await pool.query(strip(readFileSync(join(MIGRATIONS_DIR, file), 'utf8')));
-  }
+  // Use the real migrator, so a broken journal fails the suites.
+  await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
 
   return { db, pool, container };
 }

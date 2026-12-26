@@ -1,12 +1,13 @@
 import { and, eq } from 'drizzle-orm';
 import { db, transaction } from '@/db';
-import { delegations, memberships, referenda } from '@/db/schema';
+import { memberships, referenda } from '@/db/schema';
 import type { AppError } from '@/lib/errors';
 import { errors } from '@/lib/errors';
 import type { Result } from '@/lib/result';
 import { err, ok } from '@/lib/result';
 import { ulid } from '@/lib/ulid';
 import { cr001SubjectMemberVotingOnOwnRemoval } from '@/server/constitution';
+import { subjectMemberIdFor } from './electorate.ts';
 
 /**
  * Cast a vote on a Referendum in the voting phase.
@@ -62,20 +63,7 @@ export async function castVote(input: {
   }
 
   // CR-001 subject-member-cannot-vote guard.
-  // Heuristic: for referenda targeting a delegation held by memberX, memberX
-  // is the subject. For removal Issues encoded through a governance-profile
-  // change, a future version will wire an explicit subject_member_id; Phase
-  // 1 covers delegation targets only.
-  let subjectMemberId: string | null = null;
-  if (referendum.targetDelegationId) {
-    const del = await db
-      .select({ granteeMemberId: delegations.granteeMemberId })
-      .from(delegations)
-      .where(eq(delegations.id, referendum.targetDelegationId))
-      .limit(1);
-    subjectMemberId = del[0]?.granteeMemberId ?? null;
-  }
-
+  const subjectMemberId = await subjectMemberIdFor(referendum);
   const cr001 = cr001SubjectMemberVotingOnOwnRemoval({
     voterMemberId: input.voterMemberId,
     subjectMemberId,

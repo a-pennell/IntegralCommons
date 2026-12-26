@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { db, transaction } from '@/db';
-import { memberships } from '@/db/schema';
+import { issues, memberships } from '@/db/schema';
 import type { AppError } from '@/lib/errors';
 import { errors } from '@/lib/errors';
 import type { Result } from '@/lib/result';
@@ -65,6 +65,16 @@ export async function grantDelegation(
         },
       ]),
     );
+  }
+
+  // A per-Issue grant must target an Issue in the same Space.
+  if (input.issueId) {
+    const issue = await db
+      .select({ id: issues.id })
+      .from(issues)
+      .where(and(eq(issues.id, input.issueId), eq(issues.spaceId, input.spaceId)))
+      .limit(1);
+    if (!issue[0]) return err(errors.notFound('issue'));
   }
 
   if (

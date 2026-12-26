@@ -8,12 +8,13 @@ import { err, ok } from '@/lib/result';
 import { writeTimelineEvent } from '@/server/civic-memory';
 import { cr010VoteBeforeDeliberation } from '@/server/constitution';
 import { resolveGovernanceProfile } from '@/server/governance-config';
+import { activeMemberIds } from './electorate.ts';
 
 /**
  * Transition `deliberating → voting` (CR-010).
  *
  * The deliberation floor comes from the Space's governance_profile
- * (default: 72 hours). Any member may call this; the guard is the clock,
+ * (default: 72 hours). Any active member may call this; the guard is the clock,
  * not a specific role.
  */
 
@@ -29,6 +30,15 @@ export async function startReferendumVoting(input: {
     .limit(1);
   if (!row[0]) return err(errors.notFound('referendum'));
   const { ref, space } = row[0];
+
+  if (!(await activeMemberIds(ref.spaceId)).has(input.actorMemberId)) {
+    return err(
+      errors.notAuthorized(
+        'an active Membership in this Space',
+        'Only active members may start voting.',
+      ),
+    );
+  }
 
   if (ref.status !== 'deliberating') {
     return err(

@@ -1,11 +1,13 @@
 import { eq } from 'drizzle-orm';
 import { db, transaction } from '@/db';
-import { referenda, referendumVotes } from '@/db/schema';
+import { referenda, referendumVotes, spaces } from '@/db/schema';
 import type { AppError } from '@/lib/errors';
 import { errors } from '@/lib/errors';
 import type { Result } from '@/lib/result';
 import { err, ok } from '@/lib/result';
 import { writeTimelineEvent } from '@/server/civic-memory';
+import { resolveGovernanceProfile } from '@/server/governance-config';
+import { activeMemberIds, subjectMemberIdFor } from './electorate.ts';
 
 /**
  * Close a Referendum and compute its outcome.
@@ -15,6 +17,11 @@ import { writeTimelineEvent } from '@/server/civic-memory';
  *     (affirmed for decision-record / governance-profile-change targets;
  *      revoked for delegation targets)
  *   else → insufficient_quorum
+ *
+ * Any active member may close, but only once every eligible member has voted or
+ * the voting window has elapsed. Without that, the first voter could end the
+ * vote before anyone else took part. The window is the Space's standard
+ * deliberation period (`deliberation.standardIssueHours`).
  *
  * Stand-asides don't count toward either side but are recorded for the
  * Civic Memory trail (FR-047).
@@ -49,11 +56,46 @@ export async function closeReferendum(input: {
     );
   }
 
-  // Tally.
-  const votes = await db
+  const active = await activeMemberIds(referendum.spaceId);
+  if (!active.has(input.actorMemberId)) {
+    return err(
+      errors.notAuthorized(
+        'an active Membership in this Space',
+        'Only active members may close a referendum.',
+      ),
+    );
+  }
+
+  // Tally. Votes from members who have since left do not count.
+  const allVotes = await db
     .select()
     .from(referendumVotes)
     .where(eq(referendumVotes.referendumId, input.referendumId));
+  const votes = allVotes.filter((v) => active.has(v.voterMemberId));
+
+  const subjectMemberId = await subjectMemberIdFor(referendum);
+  const eligible = [...active].filter((id) => id !== subjectMemberId);
+  if (votes.length < eligible.length) {
+    const spaceRow = await db
+      .select({ profile: spaces.governanceProfile })
+      .from(spaces)
+      .where(eq(spaces.id, referendum.spaceId))
+      .limit(1);
+    const windowMs =
+      resolveGovernanceProfile(spaceRow[0]?.profile).deliberation.standardIssueHours *
+      60 *
+      60 *
+      1000;
+    const closesAt = (referendum.votingStartedAt?.getTime() ?? Date.now()) + windowMs;
+    if (Date.now() < closesAt) {
+      return err(
+        errors.conflict(
+          'referendum',
+          `Voting is open until ${new Date(closesAt).toISOString()} or until every eligible member has voted.`,
+        ),
+      );
+    }
+  }
 
   let support = 0;
   let oppose = 0;
@@ -64,7 +106,7 @@ export async function closeReferendum(input: {
     else standAside++;
   }
 
-  const decisive = support > oppose && support > 0;
+  const decisive = support > oppose && support >= Math.ceil(active.size * 0.5);
   let outcome: CloseReferendumOutcome;
   if (!decisive) {
     outcome = 'insufficient_quorum';
@@ -77,7 +119,7 @@ export async function closeReferendum(input: {
   return transaction(async (tx) => {
     const now = new Date();
 
-    await tx.query(
+    const claimed = await tx.query(
       `UPDATE referenda
           SET status = 'closed',
               closed_at = $1,
@@ -87,6 +129,9 @@ export async function closeReferendum(input: {
           AND status = 'voting'`,
       [now, outcome, input.referendumId],
     );
+    if (claimed.rowCount === 0) {
+      return err(errors.conflict('referendum', 'Referendum is already closed.'));
+    }
 
     if (outcome === 'revoked' && referendum.targetDelegationId) {
       await tx.query(

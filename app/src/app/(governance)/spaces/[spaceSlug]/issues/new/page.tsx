@@ -31,6 +31,7 @@ export default async function NewIssuePage({
   const profile = resolveGovernanceProfile(space.governanceProfile);
   const { error, type } = await searchParams;
   const isGovernance = type === 'governance';
+  const isExport = type === 'export';
   const preBootstrap = space.bootstrapCompletedAt === null;
 
   return (
@@ -66,6 +67,16 @@ export default async function NewIssuePage({
           </div>
         ) : null}
 
+        {isExport ? (
+          <div className="mb-6">
+            <Note tone="info">
+              <strong className="font-medium not-italic">Full Space export.</strong> When a Decision
+              Record on this Issue is finalized, any active member can use it to download all of
+              this Space&apos;s data.
+            </Note>
+          </div>
+        ) : null}
+
         {error ? (
           <div className="mb-6">
             <Note tone="error">{describeError(error)}</Note>
@@ -77,6 +88,7 @@ export default async function NewIssuePage({
           className="ic-create-form"
         >
           <input type="hidden" name="spaceId" value={space.id} />
+          {isExport ? <input type="hidden" name="authorizesExport" value="on" /> : null}
 
           <Field
             id="title"

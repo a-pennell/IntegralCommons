@@ -58,7 +58,11 @@ export async function draftDecisionRecord(
 
   // Facilitation guard — waived during bootstrap.
   const isBootstrap = issue.isBootstrap && space.bootstrapCompletedAt === null;
-  if (!isBootstrap) {
+  if (isBootstrap) {
+    if (issue.createdByMemberId !== input.drafterMemberId) {
+      return err(errors.notAuthorized('the founder role', 'Only the founder may draft Bootstrap.'));
+    }
+  } else {
     const holds = await memberHoldsCapability({
       spaceId: issue.spaceId,
       issueId: issue.id,

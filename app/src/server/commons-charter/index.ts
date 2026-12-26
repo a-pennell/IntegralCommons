@@ -67,13 +67,19 @@ export async function draftCharterSection(args: {
 }
 
 export async function ratifyCharterSection(args: {
+  readonly neighborhoodId: string;
   readonly sectionId: string;
   readonly ratifiedByMemberId: string;
 }): Promise<Result<void, AppError>> {
   const rows = await db
     .select()
     .from(commonsCharterSections)
-    .where(eq(commonsCharterSections.id, args.sectionId))
+    .where(
+      and(
+        eq(commonsCharterSections.id, args.sectionId),
+        eq(commonsCharterSections.neighborhoodId, args.neighborhoodId),
+      ),
+    )
     .limit(1);
   const section = rows[0];
   if (!section) return err(errors.notFound('charter_section'));

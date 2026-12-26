@@ -21,7 +21,7 @@ export type BundleResult = {
 /**
  * Serialise a bundle to JSON, gzip it, store it, and return a signed URL.
  *
- * The key is `exports/<memberId|spaceId>/<ulid>.json.gz` so objects remain
+ * The key is `own/<memberId>/<ulid>.json.gz` or `space/<spaceId>/<ulid>.json.gz` so objects remain
  * groupable and identifiable without leaking content.
  */
 export async function writeBundle(

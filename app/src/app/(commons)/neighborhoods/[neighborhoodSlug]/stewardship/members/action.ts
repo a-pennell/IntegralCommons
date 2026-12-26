@@ -30,7 +30,11 @@ export async function updateRoleAction(formData: FormData): Promise<void> {
   if (result.membership.role !== 'steward')
     redirect(`/neighborhoods/${neighborhoodSlug}/stewardship`);
 
-  await setMembershipRole(membershipId, role);
+  await setMembershipRole({
+    neighborhoodId: result.neighborhood.id,
+    membershipId,
+    role,
+  });
 
   redirect(back);
 }

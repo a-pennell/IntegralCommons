@@ -5,6 +5,7 @@ import { getSpaceBySlugForMember } from '@/server/spaces';
 import type { Referendum } from '@/db/schema';
 import { Button } from '@/components/ui/button';
 import { Folio } from '@/components/ui/folio';
+import { Note } from '@/components/ui/note';
 import { StatusStamp, type Status } from '@/components/ui/status-stamp';
 import {
   castVoteAction,
@@ -15,9 +16,16 @@ import {
 
 type RouteParams = { spaceSlug: string; id: string };
 
-export default async function ReferendumDetailPage({ params }: { params: Promise<RouteParams> }) {
+export default async function ReferendumDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<RouteParams>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   const session = await requireSession();
   const { spaceSlug, id } = await params;
+  const { error } = await searchParams;
   if (!session.ok) {
     redirect(`/login?next=${encodeURIComponent(`/spaces/${spaceSlug}/referenda/${id}`)}`);
   }
@@ -143,6 +151,15 @@ export default async function ReferendumDetailPage({ params }: { params: Promise
             {phaseBlurb(referendum.status)}
           </p>
         </header>
+
+        {error ? (
+          <div className="mb-6">
+            <Note tone="error">
+              This vote cannot be closed yet. It closes once every eligible member has voted or the
+              voting period ends.
+            </Note>
+          </div>
+        ) : null}
 
         {/* Action panel — phase-dependent */}
         <ActionPanel
@@ -359,7 +376,7 @@ function phaseBlurb(status: string): string {
     case 'deliberating':
       return 'Deliberation phase. No votes are cast yet. The group considers perspectives before voting opens.';
     case 'voting':
-      return 'Voting is open. Each active member may cast one vote — support, oppose, or stand aside.';
+      return 'Voting is open. Each active member may cast one vote — support, oppose, or stand aside. To pass, support must outnumber opposition and reach half of all active members.';
     case 'closed':
       return 'The referendum is closed. The outcome is recorded in Civic Memory and cannot be amended.';
     default:

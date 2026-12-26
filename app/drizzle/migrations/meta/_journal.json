@@ -45,17 +45,10 @@
       "breakpoints": true
     },
     {
-      "idx": 1,
+      "idx": 6,
       "version": "7",
-      "when": 1778513225482,
-      "tag": "0001_hard_spyke",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1747008000000,
-      "tag": "0002_post_migration_setup",
+      "when": 1798261200000,
+      "tag": "0006_backfill_invariants",
       "breakpoints": false
     }
   ]

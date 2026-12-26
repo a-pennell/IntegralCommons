@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireSession } from '@/server/auth';
+import { SPACE_EXPORT_SECTIONS } from '@/server/export';
 import { createIssue } from '@/server/issues';
 import { getSpaceByIdForMember } from '@/server/spaces';
 import {
@@ -13,6 +14,10 @@ import {
 
 const InputSchema = z.object({
   spaceId: z.string().length(26),
+  authorizesExport: z
+    .enum(['on'])
+    .optional()
+    .transform((v) => v === 'on'),
   title: z.string().min(1).max(200).trim(),
   scope: z.string().min(1).max(500).trim(),
   scopeTags: z.array(z.string().min(1).max(60)).optional(),
@@ -36,6 +41,7 @@ export async function createIssueAction(formData: FormData): Promise<void> {
     scope: formData.get('scope'),
     scopeTags: rawScopeTags,
     hasEcologicalScope: formData.get('hasEcologicalScope') || undefined,
+    authorizesExport: formData.get('authorizesExport') || undefined,
   });
   if (!parsed.success) {
     redirect('/spaces?error=invalid');
@@ -51,6 +57,7 @@ export async function createIssueAction(formData: FormData): Promise<void> {
     scope: parsed.data.scope,
     ...(parsed.data.scopeTags !== undefined && { scopeTags: parsed.data.scopeTags }),
     ...(parsed.data.hasEcologicalScope ? { hasEcologicalScope: true } : {}),
+    ...(parsed.data.authorizesExport ? { structuredSections: SPACE_EXPORT_SECTIONS } : {}),
   });
 
   const back = `/spaces/${space.space.slug}/issues/new`;

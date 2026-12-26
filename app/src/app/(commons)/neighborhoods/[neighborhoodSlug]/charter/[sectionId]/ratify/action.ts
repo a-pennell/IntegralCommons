@@ -29,6 +29,7 @@ export async function ratifySectionAction(formData: FormData): Promise<void> {
   if (result.membership.role !== 'steward') redirect(`${back}?error=not_steward`);
 
   await ratifyCharterSection({
+    neighborhoodId: result.neighborhood.id,
     sectionId,
     ratifiedByMemberId: session.value.memberId,
   });
