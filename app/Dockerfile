@@ -47,6 +47,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/app/drizzle ./drizzle
 # is needed so worker.ts can resolve its relative imports.
 COPY --from=builder --chown=nextjs:nodejs /app/app/src ./src
 COPY --from=builder --chown=nextjs:nodejs /app/app/tsconfig.json ./tsconfig.json
+# Export bundles (STORAGE_ADAPTER=local).
+RUN mkdir -p /var/lib/commonground/exports && chown -R nextjs:nodejs /var/lib/commonground
 USER nextjs
 EXPOSE 3000
 CMD ["node_modules/.bin/next", "start"]

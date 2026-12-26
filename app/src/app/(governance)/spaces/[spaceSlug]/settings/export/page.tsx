@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { logger } from '@/lib/logger';
 import { requireSession } from '@/server/auth';
 import { getSpaceBySlugForMember } from '@/server/spaces';
 import { buildOwnDataBundle, buildSpaceWideBundle, writeBundle } from '@/server/export';
@@ -47,7 +48,7 @@ export default async function ExportPage({ params, searchParams }: Props) {
           delegations you were party to, and your Civic Memory events.{' '}
           <span className="text-[color:var(--color-muted)] italic">No approval required.</span>
         </p>
-        <form action={ownDataAction.bind(null, space.space.id, session.value.memberId)}>
+        <form action={ownDataAction.bind(null, space.space.slug)}>
           <Button type="submit">Download my data (JSON)</Button>
         </form>
       </section>
@@ -59,13 +60,15 @@ export default async function ExportPage({ params, searchParams }: Props) {
         </h2>
         <p className="mb-4 max-w-prose text-(length:--text-body) leading-(--text-body--line-height) font-[var(--font-body)] text-[color:var(--color-ink)]">
           A complete export of all Space data requires a Decision Record that authorises the export.
-          Open a governance issue, drive it to a finalized Decision Record, then paste the Decision
-          Record ID below.
+          <a href={`/spaces/${space.space.slug}/issues/new?type=export`} className="underline">
+            Open an export issue
+          </a>
+          , drive it to a finalized Decision Record, then paste the Decision Record ID below.
         </p>
         <p className="mb-6 max-w-prose text-(length:--text-small) leading-(--text-small--line-height) font-[var(--font-body)] text-[color:var(--color-muted)] italic">
-          Space-wide exports appear in Civic Memory and require explicit group authorisation. This
-          is the constitutional expression of Forkability — the right to leave is real, but it is a
-          group decision, not a private one.
+          The decision to export appears in Civic Memory and requires explicit group authorisation.
+          This is the constitutional expression of Forkability — the right to leave is real, but it
+          is a group decision, not a private one.
         </p>
 
         {error ? (
@@ -74,10 +77,7 @@ export default async function ExportPage({ params, searchParams }: Props) {
           </div>
         ) : null}
 
-        <form
-          action={spaceWideExportAction.bind(null, space.space.id, session.value.memberId)}
-          className="space-y-5"
-        >
+        <form action={spaceWideExportAction.bind(null, space.space.slug)} className="space-y-5">
           <div>
             <label
               htmlFor="decisionRecordId"
@@ -119,28 +119,53 @@ function describeError(kind: string): string {
   }
 }
 
-async function ownDataAction(spaceId: string, memberId: string) {
-  'use server';
-  const bundleResult = await buildOwnDataBundle({ memberId, spaceId });
-  if (!bundleResult.ok) return;
-
-  const { downloadUrl } = await writeBundle(bundleResult.value, `exports/own/${memberId}`);
-  redirect(downloadUrl);
+/** Session is re-read here: bound arguments reach the browser and can be altered. */
+async function requireSpace(spaceSlug: string) {
+  const session = await requireSession();
+  if (!session.ok) redirect('/login');
+  const space = await getSpaceBySlugForMember(spaceSlug, session.value.memberId);
+  if (!space) redirect('/spaces');
+  return { spaceId: space.space.id, memberId: session.value.memberId };
 }
 
-async function spaceWideExportAction(spaceId: string, memberId: string, formData: FormData) {
-  'use server';
-  const decisionRecordId = String(formData.get('decisionRecordId') ?? '').trim();
-  if (decisionRecordId.length !== 26) {
-    redirect('?error=invalid_id');
+/** Store the bundle and return its download URL, or null if storage failed. */
+async function storeBundle(
+  bundle: Parameters<typeof writeBundle>[0],
+  keyPrefix: string,
+): Promise<string | null> {
+  try {
+    return (await writeBundle(bundle, keyPrefix)).downloadUrl;
+  } catch (e) {
+    logger.error({ err: e }, 'export bundle could not be stored');
+    return null;
   }
+}
+
+async function ownDataAction(spaceSlug: string) {
+  'use server';
+  const { spaceId, memberId } = await requireSpace(spaceSlug);
+  const back = `/spaces/${spaceSlug}/settings/export`;
+
+  const result = await buildOwnDataBundle({ memberId, spaceId });
+  if (!result.ok) redirect(`${back}?error=export_failed`);
+
+  const url = await storeBundle(result.value, `own/${memberId}`);
+  redirect(url ?? `${back}?error=export_failed`);
+}
+
+async function spaceWideExportAction(spaceSlug: string, formData: FormData) {
+  'use server';
+  const { spaceId, memberId } = await requireSpace(spaceSlug);
+  const back = `/spaces/${spaceSlug}/settings/export`;
+
+  const decisionRecordId = String(formData.get('decisionRecordId') ?? '').trim();
+  if (decisionRecordId.length !== 26) redirect(`${back}?error=invalid_id`);
 
   const result = await buildSpaceWideBundle({
     spaceId,
     requestingMemberId: memberId,
     authorizingDecisionRecordId: decisionRecordId,
   });
-
   if (!result.ok) {
     const code =
       result.error.kind === 'NotFound'
@@ -148,9 +173,9 @@ async function spaceWideExportAction(spaceId: string, memberId: string, formData
         : result.error.kind === 'NotAuthorized'
           ? 'not_authorized'
           : 'export_failed';
-    redirect(`?error=${code}`);
+    redirect(`${back}?error=${code}`);
   }
 
-  const { downloadUrl } = await writeBundle(result.value, `exports/space/${spaceId}`);
-  redirect(downloadUrl);
+  const url = await storeBundle(result.value, `space/${spaceId}`);
+  redirect(url ?? `${back}?error=export_failed`);
 }

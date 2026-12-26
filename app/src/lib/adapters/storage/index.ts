@@ -7,9 +7,8 @@ export function selectStorageAdapter(env: NodeJS.ProcessEnv = process.env): Stor
 
   if (choice === 'local') {
     const basePath = env.STORAGE_LOCAL_PATH ?? '/var/lib/commonground/exports';
-    const publicUrlBase = env.NEXT_PUBLIC_APP_URL
-      ? `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, '')}/api/exports`
-      : 'http://localhost:3000/api/exports';
+    // Relative by default, so links work on whatever host serves the app.
+    const publicUrlBase = `${(env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/$/, '')}/api/exports`;
     const signingSecret = env.SESSION_SECRET;
     if (!signingSecret) {
       throw new Error(
@@ -42,6 +41,7 @@ export function selectStorageAdapter(env: NodeJS.ProcessEnv = process.env): Stor
   throw new Error(`Unknown STORAGE_ADAPTER="${choice}". Valid values: local, s3.`);
 }
 
+export { LocalStorageAdapter } from './local.ts';
 export type {
   StorageAdapter,
   PutObjectInput,

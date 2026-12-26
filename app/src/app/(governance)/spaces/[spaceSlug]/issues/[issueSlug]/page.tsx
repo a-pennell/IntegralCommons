@@ -22,6 +22,7 @@ import { renderMarkdown } from '@/lib/markdown';
 import { getSpaceBySlugForMember } from '@/server/spaces';
 import { listSummariesForIssue, type SummaryWithAuthor } from '@/server/civic-memory';
 import { findActiveDelegations, memberHoldsCapability } from '@/server/delegations';
+import { SPACE_EXPORT_SECTIONS } from '@/server/export';
 import { StatusStamp, type Status } from '@/components/ui/status-stamp';
 import { transitionStatusAction, volunteerFacilitatorAction } from './action';
 import { getPerspectiveLens } from './perspective-lens';
@@ -101,6 +102,9 @@ export default async function IssueDetailPage({
     { title: 'Open questions', items: sections.openQuestions },
   ].filter(({ items }) => items.length > 0);
   const governanceChange = getGovernanceChange(issue.structuredSections);
+  const authorizesExport =
+    (issue.structuredSections as { changeType?: unknown } | null)?.changeType ===
+    SPACE_EXPORT_SECTIONS.changeType;
   const hasIssueBrief = structuredSections.length > 0 || governanceChange !== null;
 
   return (
@@ -122,6 +126,11 @@ export default async function IssueDetailPage({
           <div>
             <h1 className={styles.title}>{issue.title}</h1>
             <p className={styles.scope}>{issue.scope}</p>
+            {authorizesExport ? (
+              <p className={styles.hint}>
+                Deciding this issue lets any active member download all of this Space&apos;s data.
+              </p>
+            ) : null}
           </div>
           {canContribute ? (
             <a href={perspectivePath} className={styles.primaryButton}>

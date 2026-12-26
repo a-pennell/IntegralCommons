@@ -1,5 +1,6 @@
 import { beforeAll, afterAll, describe, expect, it } from 'vitest';
 import { members, memberships, spaces, issues, decisionRecords } from '@/db/schema';
+import { eq } from 'drizzle-orm';
 import { ulid } from '@/lib/ulid';
 import { startTestDb, stopTestDb, type TestDatabase } from '../helpers/test-db';
 
@@ -56,6 +57,7 @@ async function seedSpace() {
     title: 'Export authorization',
     slug: `export-auth-${issueId.slice(-6)}`,
     scope: 'Authorize a full export of Space data.',
+    structuredSections: { changeType: 'space_export' },
   });
   const reviewDateStr = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
     .toISOString()
@@ -72,6 +74,10 @@ async function seedSpace() {
     reviewDate: reviewDateStr,
     finalizedAt: new Date(),
   });
+  await db
+    .update(issues)
+    .set({ status: 'decided', currentDecisionRecordId: drId })
+    .where(eq(issues.id, issueId));
 
   return { founderId, spaceId, drId };
 }
